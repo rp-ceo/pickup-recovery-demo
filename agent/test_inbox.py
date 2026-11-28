@@ -142,7 +142,8 @@ class InboxTests(unittest.TestCase):
                         handle(case, tools, "El mensajero no vino")
                     handle(case, tools, text)
                     result = handle(case, tools, "", selected_slot="A", offer_number=1)
-                    self.assertEqual(result["state"], "HUMAN_REVIEW")
+                    expected = "HUMAN_REVIEW" if text in {"Ya no hace falta que vengan.", "No quiero que lo recojan."} else "RETURN_WITHDRAWN"
+                    self.assertEqual(result["state"], expected)
                     self.assertFalse(tools.bookings)
                     self.assertFalse(tools.notices)
         result = run_case("P101", text="No quiero cancelar. El mensajero no vino.")

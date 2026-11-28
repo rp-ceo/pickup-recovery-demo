@@ -8,7 +8,7 @@ from intent import explicit_intent, read_intent
 
 LABELS = {
     "pickup", "repeat_miss", "human", "cancel", "courier_en_route", "address_change",
-    "already_collected", "partial_collection", "booking_details", "refund_status", "money", "other", "unknown",
+    "already_collected", "partial_collection", "parcel_unavailable", "withdraw_return", "booking_details", "refund_status", "money", "other", "unknown",
 }
 INTENT_FORMAT = {
     "type": "object",
@@ -17,6 +17,8 @@ INTENT_FORMAT = {
     "additionalProperties": False,
 }
 INSTRUCTIONS = (
+    "Use parcel_unavailable when the shopper reports losing or disposing of the item. "
+    "Use withdraw_return only for an explicit decision to keep the item or abandon the return. "
     "Read the shopper's message on its own. You have no information about this shopper's order.\n"
     'Start with unknown. Use a different intent only when the shopper gives enough detail to identify a '
     'specific issue.\n'

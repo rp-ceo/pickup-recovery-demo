@@ -80,7 +80,6 @@
       </header>
       <div class="transcript" id="transcript" tabindex="0" role="region" aria-label="Conversation and case activity">
         <ol id="feed"></ol>
-        <button id="start-action" class="activity-line" type="button" hidden></button>
         <div id="pending" hidden aria-live="polite"></div>
       </div>
       <nav class="controls" aria-label="Story playback">
@@ -102,7 +101,7 @@
     </details>
     </div>
   </main>
-  <footer><span>Roman Petrov</span><a class="source-link" href="https://github.com/rp-ceo/pickup-recovery-demo">View the code ↗</a><details id="about"><summary>About this demo</summary><p>Messages, bookings and times come from a simulated return. A confirmed appointment resolves scheduling. Physical collection needs a separate carrier scan.</p><p>Booking checks run in code. Actions marked “AI suggestion” replay a local model’s response to the displayed email. Each choice opens the result of running that case through the Python workflow. To try your own email, run the <a href="https://github.com/rp-ceo/pickup-recovery-demo/tree/main/review/local_inbox">local inbox</a>.</p></details></footer>
+  <footer><span>Roman Petrov</span><a href="https://github.com/rp-ceo/pickup-recovery-demo/tree/main/review/local_inbox">Try your own email locally ↗</a><a class="source-link" href="https://github.com/rp-ceo/pickup-recovery-demo">View the code ↗</a><details id="about"><summary>About this demo</summary><p>Messages, bookings and times come from a simulated return. A confirmed appointment resolves scheduling. Physical collection needs a separate carrier scan.</p><p>Booking checks run in code. Actions marked “AI suggestion” replay a local model’s response to the displayed email. Each choice opens the result of running that case through the Python workflow. To try your own email, run the <a href="https://github.com/rp-ceo/pickup-recovery-demo/tree/main/review/local_inbox">local inbox</a>.</p></details></footer>
 </div>
 <dialog id="library" aria-labelledby="library-title">
   <div class="dialog-head"><h2 id="library-title">Choose a story</h2><button id="close-library" class="icon-button" type="button" aria-label="Close stories"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></div>

@@ -3,10 +3,10 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
 from carrier import IncompleteCarrierRecord, LostAcknowledgement
-from choices import Reply, asks_booking_details, can_read_booking, change_after_booking, is_acknowledgement
+from choices import DISPUTED_BOOKING, Reply, plain, asks_booking_details, can_read_booking, change_after_booking, is_acknowledgement
 from choices import read_choice, requested_day
 from email_reply import current_reply
-from intent import PICKUP_PRICING, booking_concern, explicit_intent, read_intent
+from intent import CONFIRM_RETURN, PICKUP_PRICING, booking_concern, explicit_intent, read_intent, unclear_custody
 from messages import SPANISH, answer_offer, checking_carrier, confirmed, language_help, offer_message
 from messages import reply_language, shopper_message, simple_foreign_reply
 from states import State
@@ -40,6 +40,8 @@ class Case:
     evidence: list = field(default_factory=list)
     waiting_since: datetime = None
     opened_at: datetime = None
+    first_resolved_at: datetime = None
+    reopened_at: datetime = None
     resolved_at: datetime = None
     first_confirmed_miss_at: datetime = None
     collection_scan_observed_at: datetime = None
@@ -68,7 +70,10 @@ class Case:
 
 def handoff(case, tools, reason, next_step, owner="Support Operations", **details):
     tools.handoff(case.case_id, owner, reason, next_step, case.evidence)
-    return case.reply(State.HUMAN_REVIEW, shopper_message(case, reason, **details))
+    due = tools.now + WAIT
+    tools.queue[case.case_id]["update_due"] = due.isoformat()
+    message = shopper_message(case, reason, **details)
+    return case.reply(State.HUMAN_REVIEW, message + " " + shopper_message(case, "Review deadline", due=due.strftime("%H:%M %Z")))
 
 
 def matches_choice(case, booking):
@@ -119,6 +124,8 @@ def finish(case, tools, booking):
             return case.reply(State.CONFIRMED_AWAITING_NOTICE, shopper_message(case, "Notice pending"))
     case.note("customer notification receipt " + notice)
     case.resolved_at = tools.notice_delivered_at[booking["reference"]]
+    if case.first_resolved_at is None:
+        case.first_resolved_at = case.resolved_at
     return case.reply(State.RESOLVED, confirmed(case, booking))
 
 
@@ -199,6 +206,11 @@ def handle(case, tools, message, *, selected_slot=None, offer_number=None, messa
         case.note(f"carrier lookup at {tools.now.isoformat()}: {error}")
         result = handoff(case, tools, "Incomplete carrier record",
                          "Check the incomplete or inconsistent carrier record before arranging a visit.")
+    if previous_state == State.BOOKING_QUESTION and case.state == State.RESOLVED:
+        case.resolved_at = tools.now
+    if previous_state == State.RESOLVED and case.state != State.RESOLVED:
+        case.reopened_at = tools.now
+        case.resolved_at = None
     if language and (case.state in ACTIVE_OFFER or case.state in {State.HUMAN_REVIEW, State.NEEDS_CLARIFICATION}):
         result = case.reply(case.state, language_help(language, case.state == State.HUMAN_REVIEW, bool(case.offered)))
     if (previous_state == State.WINDOW_OPEN and case.state == State.WAITING_CARRIER
@@ -259,7 +271,8 @@ def update_open_review(case, tools, message=""):
         observation = observed_visit(case, tools.lookup(case.case_id), tools.now)
     except IncompleteCarrierRecord as error:
         observation = {"unverified": str(error)}
-    if observation != case.carrier_observation:
+    changed = observation != case.carrier_observation
+    if changed:
         previous = case.carrier_observation
         case.carrier_observation = observation
         detail = ", ".join(f"{key}={value}" for key, value in observation.items())
@@ -280,6 +293,14 @@ def update_open_review(case, tools, message=""):
         next_step = (f"Check whether the earlier visit can be moved to {day}. "
                      "Confirm the change before closing this request.")
         reply = shopper_message(case, "Amendment under review", window=case.accepted_window, day=day)
+    if "update_due" in task and not task.get("update_delivered_at"):
+        due = datetime.fromisoformat(task["update_due"])
+        if tools.now >= due:
+            if not changed and reply == case.last_reply:
+                reply = shopper_message(case, "Still reviewing")
+            task["update_delivered_at"] = tools.now.isoformat()
+            tools.log("support.send_review_update", case.case_id, {"due": due.isoformat(), "message": reply,
+                      "late": tools.now > due})
     if task["evidence"] != case.evidence:
         tools.update_review(case.case_id, case.evidence, observation, next_step)
     return case.reply(State.HUMAN_REVIEW, reply)
@@ -296,6 +317,14 @@ def after_confirmation(case, tools, message, new_message, new_request, classify)
         case.resolved_at = None
         return handoff(case, tools, "New carrier evidence",
                        "Check the new event against the existing booking and contact the shopper.")
+    disputed = new_request and DISPUTED_BOOKING.search(plain(message))
+    if disputed:
+        return handoff(case, tools, "Booking dispute", "Verify who authorised the booked visit before any change.",
+                       window=case.accepted_window)
+    if case.state == State.BOOKING_QUESTION and not new_request:
+        if case.email_expired(tools.now):
+            return handoff(case, tools, "Existing visit", "Follow up on the open booking question.", window=case.accepted_window)
+        return case.reply(State.BOOKING_QUESTION, case.last_reply)
     detail_question = new_request and asks_booking_details(message)
     intent = None
     if new_request and not detail_question:
@@ -319,7 +348,9 @@ def after_confirmation(case, tools, message, new_message, new_request, classify)
         if clarify:
             lang = reply_language(message)
             prompt = language_help(lang, False, False) if lang else shopper_message(case, "Clarify booking")
-            return case.reply(State.RESOLVED, confirmed(case, booking) + " " + prompt)
+            if case.state != State.BOOKING_QUESTION:
+                case.waiting_since = tools.now
+            return case.reply(State.BOOKING_QUESTION, confirmed(case, booking) + " " + prompt)
         return case.reply(State.RESOLVED, confirmed(case, booking))
     case.resolved_at = None
     owner = "Merchant Operations" if intent == "money" else "Support Operations"
@@ -329,9 +360,9 @@ def after_confirmation(case, tools, message, new_message, new_request, classify)
                        f"Check whether {case.booking_reference} can be moved to {day}. Confirm "
                        "any change with the shopper.",
                        day=day, window=case.accepted_window)
-    return handoff(case, tools, "Follow-up after booking",
+    return handoff(case, tools, "Existing visit",
                    "Review the new report against the existing booking and update the shopper.",
-                   owner)
+                   owner, window=case.accepted_window)
 
 
 def changed_pending_booking(case, tools, message, selected_slot, changed_slot, classify):
@@ -481,7 +512,7 @@ def check_visit(case, tools, record):
 def decide(case, tools, message, selected_slot, offer_number, replay, classify):
     new_request = bool(message and not replay and not is_acknowledgement(case, message))
     changed_slot = selected_slot is not None and selected_slot != case.accepted_slot
-    if case.state == State.RESOLVED:
+    if case.state in {State.RESOLVED, State.BOOKING_QUESTION}:
         if changed_slot:
             case.note(f"ignored retired pickup option {selected_slot}; booking already confirmed")
         return after_confirmation(case, tools, message, not replay and bool(message), new_request, classify)
@@ -492,10 +523,27 @@ def decide(case, tools, message, selected_slot, offer_number, replay, classify):
         return update_open_review(case, tools, message if new_request else "")
     if case.state in PENDING_CONFIRMATION and (new_request or changed_slot):
         return changed_pending_booking(case, tools, message, selected_slot, changed_slot, classify)
+    if case.state in {State.RETURN_WITHDRAWN, State.CHECK_POSSESSION}:
+        if case.state == State.CHECK_POSSESSION and case.email_expired(tools.now):
+            return handoff(case, tools, "Missing shopper details", "Verify possession and return intent before reoffering.")
+        reaffirmed = new_request and CONFIRM_RETURN.fullmatch(plain(message))
+        if not reaffirmed or (case.state == State.RETURN_WITHDRAWN and plain(message) in {"si", "yes"}):
+            if new_request and explicit_intent(message) in {"withdraw_return", "cancel"}:
+                return case.reply(State.RETURN_WITHDRAWN, shopper_message(case, "Return withdrawn"))
+            if new_request and explicit_intent(message) == "human":
+                return handoff(case, tools, "Person requested", "Review the paused return with the shopper.")
+            return case.reply(case.state, case.last_reply)
+        case.state = State.OPEN
+        message, selected_slot, offer_number, new_request = "", None, None, False
     language = reply_language(message)
     choice = Reply() if language else read_choice(case, message)
     reader = read_intent if choice.discusses_offer or not new_request or asks_booking_details(message) else classify
     intent = ("unknown" if language else reader(message)) if message else None
+    if intent in {"withdraw_return", "parcel_unavailable"}:
+        if intent == "withdraw_return" and explicit_intent(message) == "withdraw_return":
+            return case.reply(State.RETURN_WITHDRAWN, shopper_message(case, "Return withdrawn"))
+        case.waiting_since = tools.now
+        return case.reply(State.CHECK_POSSESSION, shopper_message(case, "Check possession"))
     if case.offered and intent in {"unknown", "other", "pickup", "complaint"} and PICKUP_PRICING.search(message):
         intent = "money"
     reply = check_request(case, tools, message, intent)
@@ -514,6 +562,9 @@ def decide(case, tools, message, selected_slot, offer_number, replay, classify):
     if case.offered and new_request and (conflicting_button or booking_concern(message) or unfamiliar_change):
         return handoff(case, tools, "Offer withdrawn",
                        "Check the latest message and carrier evidence before issuing a fresh offer.")
+    if case.offered and new_request and not choice.slot and unclear_custody(message):
+        case.waiting_since = tools.now
+        return case.reply(State.CHECK_POSSESSION, shopper_message(case, "Check possession"))
     response = check_visit(case, tools, record)
     if response is not None:
         return response

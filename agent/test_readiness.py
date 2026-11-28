@@ -21,7 +21,7 @@ class FirstVisitTests(unittest.TestCase):
         for stage, action in [("dispatched", "carrier_ops"), ("route_exception", "carrier_ops"),
                               ("confirmed_miss", "recover"), ("collected", "close"), ("new_status", "check_status")]:
             with self.subTest(stage=stage):
-                self.assertEqual(check_visit(Visit(stage, "the stairwell")).action, action)
+                self.assertEqual(check_visit(Visit(stage, "the stairwell", booking_ref="PU-42", receipt_ref="PU-42")).action, action)
         self.assertEqual(check_visit(Visit("dispatched")).action, "wait")
 
     def test_open_request(self):
@@ -32,27 +32,27 @@ class FirstVisitTests(unittest.TestCase):
         self.assertEqual(followup["pending"]["action"], "await_detail")
 
     def test_dispatch_must_acknowledge_the_shoppers_note(self):
-        visit = Visit("scheduled", directions="North gate, ring bell 4")
+        visit = Visit("scheduled", directions="North gate, ring bell 4", booking_ref="PU-17")
         self.assertIn(visit.directions, check_visit(visit).carrier_request)
         self.assertFalse(check_visit(replace(visit, request_sent=True)).carrier_request)
         self.assertEqual(check_visit(replace(visit, saved_directions="Gate B")).action, "handoff")
-        self.assertIn(visit.directions, check_visit(replace(visit, saved_directions=visit.directions)).reply)
+        self.assertIn(visit.directions, check_visit(replace(visit, saved_directions=visit.directions, receipt_ref="PU-17")).reply)
 
 
 class PreventionTests(unittest.TestCase):
     def test_confirmation_needs_the_agreed_time_and_release(self):
         visit = Visit("change_requested", chosen_window="Friday morning", carrier_window="Friday morning",
-                      original_released=True)
+                      booking_ref="PU-17", receipt_ref="PU-17", original_released=True)
         self.assertEqual(check_visit(visit).action, "confirm_change")
         for change in ({"original_released": False}, {"chosen_window": ""}, {"carrier_window": "Saturday"}):
-            self.assertEqual(check_visit(replace(visit, **change)).action, "verify_change")
+            self.assertEqual(check_visit(replace(visit, **change)).action, "handoff")
         self.assertEqual(check_visit(replace(visit, original_released=False, update_due=True)).action, "handoff")
 
     def test_delay_and_silence_keep_the_original_visit(self):
         for stage in ("route_exception", "booking_unknown"):
             self.assertNotEqual(check_visit(Visit(stage)).action, "recover")
             self.assertEqual(check_visit(Visit(stage, update_due=True)).action, "handoff")
-        self.assertEqual(check_visit(Visit("collected", issue="unavailable")).action, "close")
+        self.assertEqual(check_visit(Visit("collected", issue="unavailable", booking_ref="PU-42", receipt_ref="PU-42")).action, "close")
 
     def test_all_conversation_choices_reach_a_valid_outcome(self):
         from visit_stories import first_visits
@@ -116,4 +116,4 @@ class AddressChangeTests(unittest.TestCase):
         self.assertEqual(check_visit(visit).action, "remind")
         for update in ({"request_sent": True}, {"opted_in": False}, {"reminder_due": False}, {"original_window": ""}):
             self.assertEqual(check_visit(replace(visit, **update)).action, "wait")
-        self.assertEqual(check_visit(replace(visit, stage="collected")).action, "close")
+        self.assertEqual(check_visit(replace(visit, stage="collected", booking_ref="PU-42", receipt_ref="PU-42")).action, "close")

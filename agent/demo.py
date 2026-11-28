@@ -6,7 +6,7 @@ from collections import Counter
 from datetime import datetime, timedelta
 
 from carrier import MockServices, TimeZoneConfigurationError
-from choices import discussing_offered_time, is_acknowledgement
+from choices import read_choice, is_acknowledgement
 from email_reply import current_reply
 from intent import read_intent
 from pickup import Case, WAIT, handle
@@ -15,6 +15,9 @@ from visit_stories import first_visits
 
 
 NEXT = {
+    "RETURN_WITHDRAWN": ("Shopper", "Replacement offer closed at the shopper's request."),
+    "CHECK_POSSESSION": ("Shopper", "Confirm possession and return intent before issuing fresh options."),
+    "BOOKING_QUESTION": ("Shopper", "Clarify the open request on the existing booking."),
     "OPEN": ("Pickup agent", "Inspect the ticket and carrier record."),
     "OFFERED": ("Shopper", "Choose an available slot."),
     "NEEDS_SLOT_CHOICE": ("Shopper", "Reply with a current option or choose it in the portal."),
@@ -40,9 +43,12 @@ def run_case(case_id, text=None, slot=None, advance_minutes=0, *, scripted=False
     def step(event_source, event, text="", choice=None, offer_number=None):
         before = len(tools.calls)
         reply_text = current_reply(text, case.last_reply)
+        inbound = event_source == "shopper_message" and bool(reply_text)
+        email_choice = read_choice(case, reply_text) if inbound else None
+        selecting = bool(email_choice and email_choice.slot is not None)
         help_contact = (event_source == "shopper_message" and bool(reply_text)
                         and not is_acknowledgement(case, reply_text)
-                        and not (case.offered and discussing_offered_time(case, reply_text, None)))
+                        and not selecting)
         result = handle(case, tools, text, selected_slot=choice, offer_number=offer_number,
                         carrier_event=event_source == "carrier_event",
                         message_id=str(len(turns) + 1) if text else None, classify=classify)
@@ -57,6 +63,7 @@ def run_case(case_id, text=None, slot=None, advance_minutes=0, *, scripted=False
         turns.append({"at": tools.now.isoformat(), "event_source": event_source, "event": event, **result,
                       "collection_scan_observed_at": (case.collection_scan_observed_at.isoformat()
                                                       if case.collection_scan_observed_at else None),
+                      "inbound_email": inbound, "slot_selection": selecting or event_source == "shopper_selection",
                       "shopper_help_contact": bool(help_contact), "owner": owner,
                       "next_step": next_step, "tool_calls": tools.calls[before:]})
 
@@ -76,6 +83,13 @@ def run_case(case_id, text=None, slot=None, advance_minutes=0, *, scripted=False
             if tools.now <= due <= target:
                 tools.now = due
                 step("timer", "Promised carrier update is due")
+                dispatched = True
+        task = tools.queue.get(case_id) or {}
+        if task.get("update_due") and not task.get("update_delivered_at") and not simulate_delay:
+            due = datetime.fromisoformat(task["update_due"])
+            if tools.now <= due <= target:
+                tools.now = due
+                step("timer", "Support update is due")
                 dispatched = True
         tools.now = target
         return dispatched
@@ -127,6 +141,16 @@ def run_case(case_id, text=None, slot=None, advance_minutes=0, *, scripted=False
     return {"id": case_id, "label": record["label"], "group": record["group"], "turns": turns, "state": last["state"],
             "owner": last["owner"], "next_step": last["next_step"],
             "origin": case.origin, "carrier_callback_receipts": tools.callback_receipts,
+            "booking_reference": case.booking_reference,
+            "booking_receipt_status": ("confirmed" if case.booking_reference else
+                                   "unconfirmed" if case.accepted_slot else "not_requested"),
+            "first_resolved_at": case.first_resolved_at.isoformat() if case.first_resolved_at else None,
+            "reopened_at": case.reopened_at.isoformat() if case.reopened_at else None,
+            "inbound_emails": sum(turn["inbound_email"] for turn in turns),
+            "shoppers_seeking_help": int(contacts > 0),
+            "slot_selections": sum(turn["slot_selection"] for turn in turns),
+            "support_handoffs": int(case_id in tools.queue),
+            "staffed_contacts": None if case_id in tools.queue else 0,
             "shopper_help_contacts": contacts, "repeat_shopper_help_contacts": max(0, contacts - 1),
             "pickup_offers_delivered": sum(receipt is not None for receipt in tools.offer_receipts.values()),
             "first_confirmed_miss_at": (case.first_confirmed_miss_at.isoformat()

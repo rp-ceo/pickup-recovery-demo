@@ -4,8 +4,9 @@ import secrets
 import sys
 from collections import Counter, OrderedDict
 from functools import lru_cache
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Lock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "agent"))
@@ -24,25 +25,39 @@ PAGES = {
 }
 
 
-class Inbox(HTTPServer):
+class Inbox(ThreadingHTTPServer):
     def __init__(self, port):
         MockServices()
         self.sessions = OrderedDict()
+        self.sessions_lock = Lock()
         super().__init__((HOST, port), RequestHandler)
         self.host = f"{HOST}:{self.server_port}"
 
     def read_turn(self, record, key, email):
-        if key is None:
-            key = secrets.token_urlsafe(20)
-            if len(self.sessions) >= 32:
-                self.sessions.popitem(last=False)
-            self.sessions[key] = {"case": Case(record), "tools": MockServices(), "turn": 0}
+        with self.sessions_lock:
+            if key is None:
+                key = secrets.token_urlsafe(20)
+                if len(self.sessions) >= 32:
+                    idle = next((token for token, item in self.sessions.items() if not item["active"]), None)
+                    if idle is None:
+                        raise LookupError("The inbox is busy. Try again in a moment.")
+                    del self.sessions[idle]
+                self.sessions[key] = {"case": Case(record), "tools": MockServices(), "turn": 0, "lock": Lock(), "active": 0}
+            session = self.sessions.get(key)
+            if session is None or session["case"].case_id != record:
+                raise LookupError("Start a new case to continue.")
+            self.sessions.move_to_end(key)
+            session["active"] += 1
+        try:
+            with session["lock"]:
+                if session["turn"] >= 24:
+                    raise LookupError("Start a new case to continue.")
+                return self.reply(session, key, email)
+        finally:
+            with self.sessions_lock:
+                session["active"] -= 1
 
-        session = self.sessions.get(key)
-        if session is None or session["case"].case_id != record or session["turn"] >= 24:
-            raise LookupError("Start a new case to continue.")
-
-        self.sessions.move_to_end(key)
+    def reply(self, session, key, email):
         decisions = []
 
         @lru_cache(maxsize=4)

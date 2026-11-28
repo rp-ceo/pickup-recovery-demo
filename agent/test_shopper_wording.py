@@ -43,8 +43,9 @@ class ShopperWordingTests(unittest.TestCase):
             with self.subTest(message=text):
                 result = run_case("P101", reply=text, slot=button)
                 self.assertEqual([turn["state"] for turn in result["turns"]], ["OFFERED", state, "RESOLVED"])
-                self.assertEqual(result["shopper_help_contacts"], 1)
-                self.assertEqual(result["repeat_shopper_help_contacts"], 0)
+                questions = int(state == "OFFERED")
+                self.assertEqual(result["shopper_help_contacts"], 1 + questions)
+                self.assertEqual(result["repeat_shopper_help_contacts"], questions)
                 self.assertEqual(result["bookings_created"], 1)
                 self.assertEqual(result["confirmation_notices_delivered"], 1)
 

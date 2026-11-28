@@ -10,11 +10,12 @@ def turn(speaker, message, visit, *choices, evidence=""):
 
 def first_visits():
     entrance = "Entrance B, courtyard side"
+    ref = "PU-42"
     agreed = "Friday, 08:00–12:00"
     address = AddressChange(requested="24 Market Street, 08001", booking_ref="PU-42", window="today 12:00–16:00")
     quote = replace(address, covered=True, fee_cents=0)
     approved = replace(quote, accepted=True)
-    scan = turn("Carrier", "Collection scan received. The driver has the parcel.", Visit("collected"))
+    scan = turn("Carrier", "Collection scan received for PU-42. The driver has the parcel.", Visit("collected", booking_ref=ref, receipt_ref=ref))
     missed = turn("Carrier", "The pickup window has ended. We confirm the driver missed this stop.",
                   Visit("confirmed_miss"))
     overdue = turn("Case timer", "11:30. The promised update is due. The carrier still hasn’t answered.",
@@ -29,12 +30,12 @@ def first_visits():
                               Visit("scheduled", "the building entrance"),
                               ("Use entrance B", "directions"), ("I’ve moved", "moved"), ("No reply yet", "waiting")),
                 "directions": turn("Shopper", "Please use entrance B, on the courtyard side.",
-                                   Visit("scheduled", directions=entrance),
+                                   Visit("scheduled", directions=entrance, booking_ref=ref),
                                    ("Carrier saves the note", "saved"), ("No acknowledgement", "note_overdue")),
                 "saved": turn("Carrier", "The driver’s stop now says “Entrance B, courtyard side”. The window is unchanged.",
-                              Visit("scheduled", directions=entrance, saved_directions=entrance), ("See collection scan", "scan")),
+                              Visit("scheduled", directions=entrance, booking_ref=ref, receipt_ref=ref, saved_directions=entrance), ("See collection scan", "scan")),
                 "note_overdue": turn("Case timer", "11:30. Dispatch has not acknowledged the entrance note.",
-                                     Visit("scheduled", directions=entrance, request_sent=True, update_due=True)),
+                                     Visit("scheduled", directions=entrance, booking_ref=ref, request_sent=True, update_due=True)),
                 "moved": turn("Shopper", "Actually, the box is at my new address.",
                               Visit("scheduled", address_change=AddressChange()), ("Give my new address", "address")),
                 "address": turn("Shopper", "The parcel is at 24 Market Street, 08001.",
@@ -78,18 +79,22 @@ def first_visits():
                 "no_reply": turn("Case record", "The reminder was sent. No reply has arrived.",
                                  Visit("scheduled", reminder_due=True, opted_in=True, original_window="tomorrow, Thursday, 12:00–16:00", request_sent=True)),
                 "away": turn("Shopper", "I’ll be at work tomorrow. Could someone come on Friday instead?",
-                              Visit("scheduled", issue="unavailable"),
+                              Visit("scheduled", issue="unavailable", offered_window=agreed, booking_ref=ref, receipt_ref=ref, shopper_fee_cents=0, fee_approved=True),
                               ("Friday morning works", "chosen"), ("Keep my time", "keep"),
                               evidence="Carrier offer · Friday, 08:00–12:00. Shop-approved change at no cost to the shopper."),
                 "chosen": turn("Shopper", "Yes, Friday from eight until noon works for me.",
-                               Visit("change_requested", chosen_window=agreed),
-                               ("Carrier confirms the swap", "confirmed"), ("No carrier reply", "overdue")),
+                               Visit("change_requested", booking_ref=ref, chosen_window=agreed),
+                               ("Carrier confirms the swap", "confirmed"), ("Carrier returns a different time", "mismatch"), ("No carrier reply", "overdue")),
+                "mismatch": turn("Carrier", "The original stop has been released. We can offer Friday evening instead.",
+                                 Visit("change_requested", booking_ref=ref, receipt_ref=ref, chosen_window=agreed,
+                                       carrier_window="Friday, 16:00–20:00", original_released=True)),
                 "confirmed": turn("Carrier", "Friday is confirmed for 08:00–12:00. The original visit was released.",
-                                  Visit("change_requested", chosen_window=agreed, carrier_window=agreed, original_released=True)),
+                                  Visit("change_requested", booking_ref=ref, chosen_window=agreed, carrier_window=agreed, receipt_ref=ref, original_released=True), ("See collection scan", "scan")),
+                "scan": scan,
                 "keep": turn("Shopper", "I’ve sorted it. Please keep the original time.",
                              Visit("scheduled", issue="available_after_all")),
                 "overdue": turn("Case timer", "11:30. The carrier hasn’t confirmed the replacement.",
-                                Visit("change_requested", chosen_window=agreed, update_due=True)),
+                                Visit("change_requested", booking_ref=ref, chosen_window=agreed, update_due=True)),
             },
         },
         "parcel": {

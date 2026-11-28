@@ -274,6 +274,24 @@ MESSAGES = {
         "You're welcome.",
         "¡Gracias!",
     ),
+    "Return withdrawn": (
+        "I've closed the replacement offer. The old link can no longer request a pickup.",
+        "He cerrado la oferta. El enlace anterior ya no permite solicitar una recogida."),
+    "Check possession": (
+        "I've paused the pickup link. Do you still have the parcel and want us to collect it?",
+        "He pausado el enlace. ¿Sigues teniendo el paquete y quieres que lo recojamos?"),
+    "Booking dispute": (
+        "Support will verify the booking and your consent with the carrier. The visit for {window} may still go ahead.",
+        "Soporte verificará la reserva y tu consentimiento con el transportista. La visita de {window} podría seguir en pie."),
+    "Existing visit": (
+        "The existing visit for {window} may still go ahead. Support will verify the requested change with the carrier.",
+        "La visita de {window} podría seguir en pie. Soporte verificará el cambio con el transportista."),
+    "Still reviewing": (
+        "Support is still checking your case. No new pickup has been booked. The team will contact you once it has a verified answer.",
+        "Soporte sigue revisando tu caso. No se ha reservado otra recogida. Te avisarán cuando haya una respuesta verificada."),
+    "Review deadline": (
+        "Your next update is due by {due}.",
+        "Recibirás la próxima actualización antes de las {due}."),
     "Clarify booking": (
         "Could you say what you need? If you're asking for a change, tell us what should change.",
         "¿Qué necesitas? Si quieres cambiar la recogida, dinos qué hay que cambiar.",
@@ -382,6 +400,12 @@ def answer_offer(case, choice):
     spanish = case.language == "es"
     labels = [window_label(case.offered[slot], case.language) for slot in choice.windows if slot in case.offered]
     options = " / ".join(labels)
+    if choice.answer == "conditional":
+        return ("Solo podemos confirmar la franja completa. No podemos garantizar una hora concreta dentro de ella." if spanish else
+                "The carrier can only confirm the full window. We can't guarantee a narrower time within it.")
+    if choice.answer == "unavailable_day":
+        return ("Ese día no está entre las opciones del transportista." if spanish else
+                "The carrier hasn't offered that day. These are the available windows.")
     if choice.answer == "earliest" and labels:
         return ("La primera franja es " if spanish else "The earliest window is ") + options + "."
     if choice.answer == "alternatives":

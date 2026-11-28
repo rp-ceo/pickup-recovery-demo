@@ -283,10 +283,6 @@ function setPlaying(on) {
   get('pending').hidden = true;
   get('pending').replaceChildren();
   playing = on;
-  get('start-action').hidden = on || index !== 0;
-  if (!get('start-action').hidden && current.steps[1]) {
-    buttonContent(get('start-action'),'Next · '+pendingTitle(current.steps[1]),'play',true);
-  }
   buttonContent(get('play'),on ? 'Pause' : index === current.steps.length-1 ? 'Play again' : 'Play',on ? 'pause' : 'play',true);
   get('play').setAttribute('aria-pressed',String(on));
   if (on) schedule(true);
@@ -394,10 +390,6 @@ get('transcript').addEventListener('wheel',() => {if (playing) setPlaying(false)
 get('transcript').addEventListener('touchmove',() => {if (playing) setPlaying(false);},{passive:true});
 get('transcript').addEventListener('keydown',event => {
   if (['PageUp','PageDown','ArrowUp','ArrowDown','Home','End'].includes(event.key) && playing) setPlaying(false);
-});
-get('start-action').addEventListener('click',() => {
-  get('play').focus({preventScroll:true});
-  setPlaying(true);
 });
 get('play').addEventListener('click',() => {
   if (!playing && index === current.steps.length-1) moveTo(0);

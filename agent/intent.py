@@ -142,7 +142,7 @@ DATED_NO_SHOW = re.compile(
     r"monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b", re.I)
 MISSED = (r"(?:missed|failed|never (?:came|arrived|showed up|turned up)|"
           r"(?:nobody|no one) (?:came|showed up|turned up|has shown up|has come)|"
-          r"(?:did not|didn['’]?t|has not|hasn['’]?t) (?:come|show(?:ed|n)? up|turn(?:ed)? up|arriv(?:e|ed)))")
+          r"(?:did not|didn['’]?t|has not|hasn['’]?t) (?:come|show(?:ed|n)?(?: up)?|turn(?:ed)? up|arriv(?:e|ed)))")
 MULTIPLE = r"(?:both|two|three|four|five|several|multiple|[2-9]|[1-9]\d+)"
 REPEAT_VISIT = r"(?:second|third|fourth|fifth|[2-9](?:nd|rd|th)|[1-9]\d+(?:st|nd|rd|th))"
 VISIT_NOUN = r"(?:pickups?|collections?|visits?|appointments?|attempts?)"
@@ -222,7 +222,7 @@ CLAUSE_BREAK = re.compile(r"[.!?;,\n]+|\b(?:but|however|except|although|since th
                           r"desde entonces|despues|al final|y)\b")
 REPORTED_MISS = re.compile(
     rf"\b(?:{MISSED}|never collected|(?:wasn't|was not|not) collected|nadie (?:vino|ha venido)|"
-    r"no (?:vino|llego|ha venido|lo recogieron)|recogida (?:fallida|fallo))\b")
+    r"no (?:vino|llego|ha venido|lo recogieron|pasaron a recoger)|recogida (?:fallida|fallo))\b")
 PARCEL_STILL_HERE = re.compile(
     r"(?:i|we) still have (?:it|(?:the|my|our) (?:parcel|package|box|return))|"
     r"(?:it|(?:the|my|our) (?:parcel|package|packaging|box|return))(?: is|'s) still (?:here|at home|with me|with us)|"
@@ -262,9 +262,54 @@ def sentiment_only(text):
     return bool(re.fullmatch(r"(?:[\s,.!]|this is|i'm|i am|i |for this|work|off)*", rest))
 
 
+HELP_REQUEST = re.compile(
+    r"(?:(?:please |por favor )?(?:(?:can|could|would) (?:someone|you) (?:please )?)?"
+    r"(?:help|assist)(?: (?:us|me))?(?: with (?:this|it))?(?: please)?|"
+    r"would you mind (?:helping|assisting)(?: (?:us|me))?(?: with (?:this|it))?|"
+    r"(?:can|could|would) (?:you|someone) (?:please )?(?:give|lend) (?:us|me) a hand|"
+    r"(?:i|we)(?: would|.d) (?:appreciate|welcome) (?:some |any |your )?(?:help|assistance)(?: with (?:this|it))?|"
+    r"(?:what (?:do|should|can) (?:i|we) do|how (?:do|can) (?:i|we) (?:proceed|get help))(?: next| now)?|"
+    r"(?:me |nos )?(?:echais|echas|echarias) una mano|"
+    r"(?:(?:me|nos) )?(?:puedes|podrias|podeis|podriais|podrian|pueden) (?:ayudar(?:me|nos)?|echar(?:me|nos) una mano)|"
+    r"(?:que (?:hago|hacemos|debo hacer|puedo hacer)(?: ahora)?|ayuda(?:me|nos)?|por favor))")
+MISSED_VISIT = re.compile(r"\b(?:pickup|collection|recogida) (?:didn't|did not|never) "
+                          r"(?:happen|take place)|\b(?:no se (?:hizo|realizo)|no tuvo lugar) la recogida\b")
+WITHDRAW_RETURN = re.compile(
+    r"\b(?:(?:i|we) (?:won't|will not|am not|are not|no longer (?:plan|want) to|do not want to|don't want to) "
+    r"(?:be )?return(?:ing)? (?:it|this|the \w+)|(?:ya no (?:voy|vamos) a|no voy a|ya no quiero) devolver(?:lo|la)|me lo quedo|"
+    r"(?:(?:i've|i have|we have) decided to|i'll|we'll|i will|we will) keep (?:it|the (?:item|order|purchase))|"
+    r"(?:ya )?no (?:lo|la) (?:voy|vamos) a devolver)\b")
+PARCEL_LOSS = re.compile(
+    r"\b(?:parcel|package|box|item|it|paquete|caja|articulo)\b (?:itself )?"
+    r"(?:(?:is|was|got|went|has been|has gone|fue|esta|se ha|ha sido) )?(?:completely |totally )?(?:destroyed|stolen|lost|"
+    r"missing(?! (?:a|the|its) )|desaparecio|extraviad[oa]|burned|burnt|thrown away|perdid[oa]|robad[oa]|destruid[oa])\b|"
+    rf"\b(?:threw|thrown|tossed) {PARCEL} (?:away|out)\b|"
+    r"\b(?:lost|misplaced|threw away|discarded|stole|destroyed|perdi|tir[eé]|robaron) "
+    r"(?:it|(?:the|my|our|el|la|mi) (?:parcel|box|package|item|paquete|caja))\b")
+PARCEL_REPORT = re.compile(
+    rf"\b{PARCEL} (?:was|has been|went|got|is no longer|is now) \w+|"
+    rf"\b(?:i've|we've|i have|we have) (?:already )?\w+(?:ed|en|wn) {PARCEL}\b|"
+    r"\b(?:el paquete|la caja|mi paquete) (?:fue|ha sido|ya no esta|se ha|se quedo)\b")
+
+
+def unclear_custody(message):
+    for part in CLAUSE_BREAK.split(plain_spanish(message)):
+        if PARCEL_REPORT.search(part) and not (PARCEL_STILL_HERE.fullmatch(part.strip()) or
+                                              STILL_WITH_SHOPPER.fullmatch(part.strip()) or REPORTED_MISS.search(part)):
+            return True
+    return False
+
+
+CONFIRM_RETURN = re.compile(
+    r"(?:yes|si|(?:yes |si )?(?:i|we) (?:still )?have (?:it|the (?:parcel|box|package))"
+    r" and (?:i |we )?(?:still )?want (?:it collected|(?:a |the )?pickup|to return it)|"
+    r"(?:si |yes )?(?:aun |todavia )?tengo el paquete y quiero (?:devolverlo|que lo recojan)|"
+    r"(?:yes )?(?:i|we) found (?:it|the parcel) and (?:still )?want (?:it collected|to return it))")
+
+
 def unverified_update(text):
     parts = [part.strip(" :¿¡-") for part in CLAUSE_BREAK.split(plain_spanish(text))]
-    reports = [bool(REPORTED_MISS.search(part)) for part in parts]
+    reports = [bool(REPORTED_MISS.search(part) or MISSED_VISIT.search(part)) for part in parts]
     if not any(reports):
         return False
     first_miss = reports.index(True)
@@ -273,7 +318,7 @@ def unverified_update(text):
             continue
         if PARCEL_STILL_HERE.fullmatch(part) or STILL_WITH_SHOPPER.fullmatch(part):
             continue
-        if PICKUP_FOLLOWUP.fullmatch(part) or sentiment_only(part):
+        if PICKUP_FOLLOWUP.fullmatch(part) or HELP_REQUEST.fullmatch(part) or sentiment_only(part):
             continue
         if index > first_miss or CUSTODY_DETAIL.search(part):
             return True
@@ -326,7 +371,12 @@ def booking_concern(message):
 
 def explicit_intent(text):
     text = re.sub(r"\bpick[- ]up\b", "pickup", text, flags=re.I).replace("\u2019", "'")
-    partial = PARTIAL_COLLECTION.search(plain_spanish(text))
+    normalized = plain_spanish(text)
+    if PARCEL_LOSS.search(normalized):
+        return "parcel_unavailable"
+    if WITHDRAW_RETURN.search(normalized):
+        return "withdraw_return"
+    partial = PARTIAL_COLLECTION.search(normalized)
     if partial:
         prefix = text[:partial.start()]
         if DOUBTS_COLLECTION.search(prefix):
@@ -365,6 +415,9 @@ def explicit_intent(text):
         return "visit_update"
     if FRUSTRATED.search(text):
         return "complaint" if sentiment_only(text) or QUALIFIED_MISS.search(text) else "unknown"
+    if MISSED_VISIT.search(normalized) or (REPORTED_MISS.search(normalized) and any(
+            HELP_REQUEST.fullmatch(part.strip(" :¿¡-")) for part in CLAUSE_BREAK.split(normalized))):
+        return "pickup"
     return spanish
 
 

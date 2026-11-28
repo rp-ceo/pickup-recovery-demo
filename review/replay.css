@@ -229,8 +229,6 @@ button.slot:disabled {opacity:.78}
   .action-title {font-size:15px}
   .buttons .play {min-width:62px}
 }
-#start-action {margin:0 clamp(17px,3.4vw,42px) 16px;color:#245378;border:1px solid #c2dbed}
-#start-action:hover {background:#cee7fb}
 @media(min-width:761px) {.transcript {height:clamp(285px,42vh,455px)}}
 
 .visit-record {background:#edf2f5;color:#213c51;border-left:3px solid #8192a0;padding:9px 13px;border-radius:3px 9px 9px 3px;max-width:580px}

@@ -34,6 +34,11 @@ class Visit:
     original_window: str = ""
     directions: str = ""
     saved_directions: str = ""
+    booking_ref: str = ""
+    receipt_ref: str = ""
+    offered_window: str = ""
+    shopper_fee_cents: int = None
+    fee_approved: bool = False
 
 
 @dataclass(frozen=True)
@@ -93,6 +98,8 @@ def check_address(change, overdue):
 
 def check_visit(visit):
     if visit.stage == "collected":
+        if not visit.booking_ref or visit.receipt_ref != visit.booking_ref:
+            return Decision("handoff", "Match the scan to the booking", "Support must verify which return was collected.")
         return Decision("close", "Record the collection", "A carrier scan confirms that the parcel changed hands.")
     if visit.stage == "confirmed_miss":
         return Decision("recover", "Open missed-pickup recovery", "The carrier confirmed it could not make the visit.",
@@ -112,18 +119,26 @@ def check_visit(visit):
                         "Your shop requested a pickup. I’m checking whether the carrier has it on the driver’s route. I’ll update you by 11:30 today.",
                         "Is the original pickup request on today’s route? Please confirm the existing stop before we request anything else.")
     if visit.stage == "change_requested":
-        if visit.chosen_window and visit.carrier_window == visit.chosen_window and visit.original_released:
+        matching_ref = bool(visit.booking_ref and visit.receipt_ref == visit.booking_ref)
+        released = matching_ref and visit.original_released is True
+        if released and visit.chosen_window and visit.carrier_window == visit.chosen_window:
             return Decision("confirm_change", "Confirm the replacement window",
-                            "The carrier accepted the exact window the shopper chose and released the original visit.",
+                            "The carrier confirmed the chosen window and released the original visit on the same booking.",
                             f"Your pickup is confirmed for {visit.chosen_window}. The original visit has been cancelled.")
-        if visit.update_due:
+        if released:
+            return Decision("handoff", "Verify a replacement with the shopper",
+                            "The original booking was released. The carrier has not confirmed the chosen replacement.",
+                            "The carrier has cancelled your original visit. You can stop waiting for it. "
+                            "Your chosen replacement is unconfirmed. Support will update you by noon today.")
+        if (not visit.booking_ref or not visit.chosen_window or visit.update_due or visit.receipt_ref
+                or visit.carrier_window or type(visit.original_released) is not bool):
             return Decision("handoff", "Ask Support to verify both visits",
-                            "The change has no matching confirmation. Support checks the original reference before any retry.",
-                            "It’s 11:30 and the new time is still unconfirmed. Your original visit may still go ahead. Support will update you by noon.")
-        return Decision("verify_change", "Check the change against the original visit",
-                        "The original appointment may still go ahead until the carrier confirms the swap.",
+                            "The carrier response is incomplete or does not match the original booking.",
+                            "Your original visit may still go ahead. Support will check the booking and update you by noon today.")
+        return Decision("verify_change", "Request the change on the original booking",
+                        "Keep the original visit until the carrier confirms the swap.",
                         "I’ve asked about the new time. Your original pickup may still go ahead. I’ll update you by 11:30 today.",
-                        f"Please switch the existing visit to {visit.chosen_window} and confirm the original visit is released." if visit.chosen_window else "")
+                        f"Switch {visit.booking_ref} to {visit.chosen_window} and confirm release of the original visit.")
     if visit.stage == "dispatched":
         if visit.required_detail and not visit.detail_on_file:
             return Decision("carrier_ops", "Ask dispatch to reach the driver",
@@ -136,7 +151,11 @@ def check_visit(visit):
     if visit.address_change is not None:
         return check_address(visit.address_change, visit.update_due)
     if visit.directions:
-        if visit.saved_directions == visit.directions:
+        if not visit.booking_ref:
+            return Decision("handoff", "Identify the booked visit", "Support needs a booking reference before sending a pickup note.",
+                            "I have your directions. Support will identify the booking and update you by 11:30 today.")
+        if (visit.booking_ref and visit.receipt_ref == visit.booking_ref
+                and visit.saved_directions == visit.directions):
             return Decision("acknowledge", "Confirm the directions saved by dispatch",
                             "The carrier returned the same pickup note the shopper supplied.",
                             f"The driver’s pickup note now reads “{visit.directions}”. Your pickup time stays the same.")
@@ -149,7 +168,18 @@ def check_visit(visit):
         return Decision("send_directions", "Send the entrance to dispatch",
                         "The shopper supplied the entrance. The carrier still needs to acknowledge it.",
                         "I’ve sent that to dispatch. I’ll update you by 11:30 today, even if they haven’t replied.",
-                        f"Add “{visit.directions}” to the original stop. Please acknowledge the update.")
+                        f"Add “{visit.directions}” to booking {visit.booking_ref}. Please acknowledge the update.")
+    if visit.issue == "unavailable":
+        free_offer = (visit.booking_ref and visit.booking_ref == visit.receipt_ref and visit.offered_window
+                      and type(visit.shopper_fee_cents) is int and visit.shopper_fee_cents == 0
+                      and visit.fee_approved is True)
+        if free_offer:
+            return Decision("offer_change", "Offer the available no-charge window",
+                            "The carrier supplied the window against this booking and the merchant approved the cost.",
+                            f"I can request {visit.offered_window}, at no charge. Would that work for you? Your original pickup is still booked.")
+        return Decision("check_alternatives", "Check available times and fees", "The existing pickup stays booked.",
+                        "I’ll check which other windows the carrier can offer and what they cost. Your original visit is still booked.",
+                        "Please quote an available window and fee for the existing pickup.")
     if visit.issue in VISIT_ISSUES:
         return VISIT_ISSUES[visit.issue]
     if visit.issue:
@@ -171,9 +201,6 @@ def check_visit(visit):
 
 
 VISIT_ISSUES = {
-    "unavailable": Decision("offer_change", "Offer the available no-charge window",
-                            "In this example the carrier offered Friday morning. The shop covers the change. The shopper still has to accept.",
-                            "I can request Friday, 08:00–12:00, at no charge. Would that work for you? Your original pickup is still booked."),
     "printed_label": Decision("explain_label", "Read this return’s label instructions",
                               "This booked service requires a printed label. Other services may accept a QR code.",
                               "For this pickup, seal the box and attach the return label from your email. The driver can’t scan the QR code at your door. Can you print it?"),

@@ -17,14 +17,16 @@ TRANSLATIONS = {
 }
 COURTESY = re.compile(r"^(?:(?:thank you|thanks|yes|yep|sure|fine|great|perfect|ok(?:ay)?) )+")
 THANKS = re.compile(
-    r"(?:thanks|thank you)(?: (?:very much|so much|a lot|a ton|for sorting that(?: out)?|for your help|"
+    r"(?:thanks|thank you)(?: (?:very much|so much|a lot|a ton|for (?:sorting|working) (?:this|that|it) out|for sorting that|for your help|"
     r"por (?:la|tu|su) ayuda))?|"
-    r"cheers(?: mate)?|that helps|all sorted(?: now)?|todo claro|mil thanks|"
+    r"cheers(?: mate)?|that(?:\'s| is) (?:brilliant|great|perfect)|that helps|all sorted(?: now)?|todo claro|mil thanks|"
     r"ok(?:ay)?|got it|understood|entendido|great|perfect|see you then|nos vemos entonces")
 SEE_YOU = re.compile(rf"(?:(?:great|perfect|thanks|thank you|ok(?:ay)?) )?see you (?:on )?({WEEKDAY})")
 SCHEDULE = r"(?:pickup|collection|appointment|booking)"
 DETAILS = re.compile(
     rf"(?:what(?:'s| is) (?:my|the) (?:booking|pickup|collection|confirmation) (?:reference|number|code)|"
+    rf"(?:do you know|could you confirm|can you confirm) the (?:time|day|date) (?:of|for) (?:my|the) {SCHEDULE}|"
+    r"(?:what time|when) (?:are they coming|will (?:the (?:driver|courier)|they) (?:arrive|come))|"
     rf"(?:what (?:time|day)|when) (?:is|was) (?:my|the) {SCHEDULE}(?: (?:scheduled|booked)(?: for)?)?|"
     rf"is (?:my|the) (?:(?:{WEEKDAY}) )?{SCHEDULE} (?:still )?(?:booked|confirmed)|"
     r"(?:a que hora|cuando) (?:es|esta (?:prevista|programada|confirmada)) (?:mi|la) recogida|"
@@ -48,8 +50,17 @@ EITHER = re.compile(r"(?:(?:either )?" + WEEKDAY + r" or " + WEEKDAY + r" (?:is 
 SHOPPING_FEEDBACK = re.compile(r"(?:but )?(?:(?:this|that)(?: is|'s) the last time i "
                                r"(?:order|shop|buy) (?:from|with) you|i(?:'ll| will) never "
                                r"(?:order|shop|buy) (?:from|with) you again)[.! ]*", re.I)
+DISPUTED_BOOKING = re.compile(
+    r"\b(?:not my (?:booking|visit)|(?:isn't|is not) (?:mine|my (?:booking|pickup|visit))|"
+    r"(?:nobody|no one) asked (?:me|us) to (?:agree|approve|authori[sz]e|accept)|"
+    r"never (?:chose|agreed|approved|authori[sz]ed|accepted|requested)|"
+    r"(?:appointment|visit|booking) belongs to someone else|"
+    r"(?:didn't|did not|never) (?:choose|agree|approve|authori[sz]e|accept|request)|"
+    r"(?:don't|do not|didn't|did not) consent|sin mi (?:permiso|consentimiento)|no (?:elegi|acepte|autorice|es mi reserva))\b")
+TIME_LIMIT = re.compile(r"\b(?:if|only|unless|si|solo)\b.*\b(?:after|before|from|until|despues|antes|a partir)\b"
+                        r"|\b(?:only after|only before|solo desde|solo antes)\b")
 AMENDMENT = re.compile(r"\b(?:move|reschedule|switch|change|instead|later time|different (?:day|time)|"
-                       r"can.t (?:make|do|be home)|won.t be (?:home|there)|doesn.t work|not available|"
+                       r"(?:can.t|cannot|can not) (?:make|do|be home|be in)|won.t be (?:home|there)|doesn.t work|not available|"
                        r"cambiar|reprogramar|no puedo|no me va bien)\b")
 WEEKDAYS = tuple("monday tuesday wednesday thursday friday saturday sunday".split())
 PREFIX = re.compile(r"^(?:(?:please )?book(?: me)?(?: for)?|(?:please )?reserve|(?:please )?reserva(?:me)?(?: para)?|"
@@ -171,6 +182,10 @@ def read_choice(case, message):
     named = set(day[:3] for day in DAY.findall(text))
     mentioned = tuple(slot for slot, start in case.offered_starts.items()
                       if start.strftime("%a").casefold() in named)
+    if TIME_LIMIT.search(text):
+        return Reply(True, answer="conditional", windows=mentioned)
+    if question and named and not mentioned:
+        return Reply(True, answer="unavailable_day")
     if question and (named or EARLIEST.search(text) or re.search(r"\b(?:option|slot|window|times)s?\b", text)):
         if EARLIEST.search(text):
             earliest = min(case.offered_starts, key=case.offered_starts.get)
@@ -212,8 +227,3 @@ def read_choice(case, message):
     if len(matches) == 1 and not question:
         return Reply(True, matches[0])
     return Reply(bool(matches))
-
-
-def discussing_offered_time(case, message, selected_slot):
-    reply = read_choice(case, message)
-    return reply.discusses_offer and (selected_slot is None or reply.slot == selected_slot)
