@@ -49,6 +49,7 @@
       "replacement_fee_cents": 0,
       "status": "unknown",
       "label": "No carrier update",
+      "depot_departure": "2026-11-24T14:10:00+01:00",
       "sample": "My collection window ended. Is the courier still coming?",
       "replay": [
         {

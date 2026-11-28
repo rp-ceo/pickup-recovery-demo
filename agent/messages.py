@@ -60,12 +60,15 @@ def confirmed(case, booking):
     return f"Your new pickup is confirmed for {window}. Reference {booking['reference']}."
 
 
-def checking_carrier(case, inquiry, cutoff):
+def checking_carrier(case, inquiry, cutoff, departure=None):
     if case.language == "es":
+        checkpoint = f"El último aviso fue la salida del depósito a las {departure:%H:%M %Z}. " if departure else ""
         return ("La franja de recogida ya ha terminado. "
+                f"{checkpoint}"
                 f"He pedido al transportista que compruebe la visita ({inquiry}). "
                 f"Te escribiremos antes de las {cutoff:%H:%M %Z}, aunque todavía estemos esperando su respuesta.")
-    return ("Your scheduled pickup window has ended. I can't confirm a later visit. "
+    checkpoint = f"The last driver update was a depot departure at {departure:%H:%M %Z}. " if departure else ""
+    return (f"Your pickup window has ended. {checkpoint}I can't confirm a later visit. "
             f"I've asked the carrier to check ({inquiry}). We'll update you here by {cutoff:%H:%M %Z}, "
             "even if we're still waiting.")
 

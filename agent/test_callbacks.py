@@ -8,6 +8,21 @@ from pickup import Case, handle
 
 
 class CallbackTests(unittest.TestCase):
+    def test_driver_checkpoint(self):
+        for value, visible in (
+            ("2026-11-24T14:10:00+01:00", True), ("2026-11-23T14:10:00+01:00", False),
+            ("2026-11-24T21:10:00+01:00", False), ("14:10", False), (None, False),
+        ):
+            with self.subTest(value=value):
+                tools = MockServices()
+                record = tools.cases["P102"]
+                record["depot_departure"] = value
+                reply = handle(Case("P102"), tools, record["sample"])
+                self.assertEqual(reply["state"], "WAITING_CARRIER")
+                self.assertEqual("depot departure" in reply["message"], visible)
+                self.assertIn("19:00", reply["message"])
+                self.assertFalse(tools.bookings)
+
     def test_callback_deduplication(self):
         tools = MockServices()
         case = Case("P102")

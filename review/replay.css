@@ -158,3 +158,59 @@ dialog::backdrop{background:#000d1fbd;backdrop-filter:blur(3px)}
   .view-switch { margin-bottom:10px }
   .view-switch a { padding:7px 11px; font-size:13px }
 }
+
+.intro h1 {font-size:clamp(39px,5vw,66px);white-space:normal;text-wrap:balance}
+.intro p {max-width:31ch}
+.action {display:block;width:calc(100% - 50px);color:var(--ink);text-align:left;transition:box-shadow .16s,border-color .16s}
+.action:hover {border-color:#83abc9;box-shadow:0 3px 12px #142d4510}
+.action-title,.action-summary,.inspect-link {display:block}
+.action-title {margin-top:6px;font-size:16px;font-weight:650;letter-spacing:-.02em}
+.action-summary {font-size:13px;color:var(--slate);margin-top:2px}
+.inspect-link {margin-top:6px;color:#125887;font-size:12px;font-weight:650}
+button.inspect-link {padding:4px 0}
+.action[data-kind=support] {background:#fff8ed;border-left-color:#b17626}
+.buttons .play {background:var(--brand);border-color:var(--brand);min-width:82px}
+.buttons .play:hover {background:#55adff}
+.buttons .next {background:white;border:1px solid #cbd6df;text-transform:none}
+.buttons .next:hover {background:#eaf4ff}
+.choice-hint {display:block;color:#bcd9ef;font-size:12px;margin-top:8px}
+button.slot {text-align:left;border:2px solid transparent}
+button.slot:enabled:hover,button.slot:focus-visible {background:#dcf3ff;border-color:#64c3ff}
+button.slot:disabled {opacity:.78}
+#pending {padding:0 clamp(17px,3.4vw,42px) 15px;color:#244763}
+.activity-line {display:inline-flex;align-items:center;gap:8px;padding:7px 12px;font-size:13px;font-weight:550;background:#e5f1fa;border-radius:20px}
+.activity-line .icon {width:15px;height:15px}
+.typing-dots {display:inline-flex;gap:3px}
+.typing-dots i {width:4px;height:4px;border-radius:50%;background:#2874a6}
+.inspect-cue {margin-left:2px;color:#156091}
+#inspection-body {padding:0 23px 24px}
+#inspection-body h3 {margin:14px 0 4px;font-size:13px;color:#43617b}
+#inspection-body p {font-size:16px;line-height:1.45}
+#inspection-body .facts {margin:0;border:0;padding:0;display:grid}
+#inspection-body .facts dt,#inspection-body .facts dd {font-size:14px}
+#inspection .dialog-head {background:#eff6fc;border-bottom:1px solid var(--line);padding-bottom:16px}
+#inspection-title {line-height:1.1;margin-top:4px}
+#library-list {display:grid;gap:7px;padding:4px 19px 20px}
+.case-option {justify-content:start;gap:13px;padding:13px;border:1px solid var(--line)}
+.case-option>.icon:last-child {margin-left:auto}
+.story-copy {display:grid;gap:3px}
+.story-copy strong {font-size:16px}
+.story-copy small {color:var(--muted);font-size:13px;line-height:1.35}
+@media(prefers-reduced-motion:no-preference) {
+  .entry.is-new>.chat,.entry.is-new>.action {animation:message-in .32s cubic-bezier(.22,.7,.22,1)}
+  @keyframes message-in {from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+  .typing-dots i {animation:typing .85s infinite alternate}
+  .typing-dots i:nth-child(2) {animation-delay:.14s}
+  .typing-dots i:nth-child(3) {animation-delay:.28s}
+  @keyframes typing {from{opacity:.35;transform:translateY(1px)}to{opacity:1;transform:translateY(-2px)}}
+}
+@media(max-width:520px) {
+  .intro h1 {font-size:clamp(31px,8.5vw,45px)}
+  .intro p {max-width:42ch}
+  .action {margin-left:9px;width:calc(100% - 16px)}
+  .action-title {font-size:15px}
+  .buttons .play {min-width:62px}
+}
+#start-action {margin:0 clamp(17px,3.4vw,42px) 16px;color:#245378;border:1px solid #c2dbed}
+#start-action:hover {background:#cee7fb}
+@media(min-width:761px) {.transcript {height:clamp(285px,42vh,455px)}}

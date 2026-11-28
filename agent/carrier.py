@@ -149,6 +149,17 @@ class MockServices:
         except (OverflowError, ValueError):
             raise IncompleteCarrierRecord("invalid slot interval") from None
 
+    def last_depot_departure(self, case_id):
+        value = self.cases[case_id].get("depot_departure")
+        try:
+            departure = self.local_time(datetime.fromisoformat(carrier_time(value, "depot departure")))
+        except IncompleteCarrierRecord:
+            departure = None
+        if departure and (departure > self.now or departure.date() != self.local_time(self.now).date()):
+            departure = None
+        self.log("carrier.last_checkpoint", case_id, departure.isoformat() if departure else None)
+        return departure
+
     def inquire(self, case_id, wait):
         if case_id not in self.inquiries:
             self.inquiries[case_id] = (f"Q-{case_id}", self.now)

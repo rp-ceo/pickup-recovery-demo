@@ -1,3 +1,6 @@
+from datetime import datetime
+
+
 EVENTS = {
     "carrier_event": ("carrier", "Carrier update", "carrier_record"),
     "shopper_message": ("shopper", "Shopper email", "email"),
@@ -84,6 +87,13 @@ def replay_steps(case):
             add("checks", "Check the original booking attempt", "This carrier supports looking up the earlier request.",
                 "carrier_request", destination="Carrier")
         elif "carrier.ask_for_update" in calls:
+            if "carrier.last_checkpoint" in calls:
+                timestamp = calls["carrier.last_checkpoint"]
+                checkpoint = (f"Depot departure at {datetime.fromisoformat(timestamp):%H:%M} local time"
+                              if timestamp else "No checkpoint reported")
+                add("checks", "Check the last driver update", "The carrier shares checkpoints, not live GPS.",
+                    "route_check", [fact("Last checkpoint", checkpoint), fact("Current location and ETA", "Unknown")],
+                    destination="Carrier")
             facts.append(fact("Inquiry reference", calls["carrier.ask_for_update"]))
             add("checks", "Ask the carrier what happened", "The agent opens one inquiry about the original visit.",
                 "carrier_request", facts, destination="Carrier")
@@ -140,7 +150,7 @@ def replay_steps(case):
                     title = "Promise a follow-up time"
                 elif turn["state"] == "OFFERED" and calls.get("carrier.available_slots"):
                     title = "Reply with pickup options"
-                add("agent", title, turn["message"], channel)
+                add("agent", title, turn["message"], "email")
             else:
                 add("record", "Case update", turn["message"])
     return steps

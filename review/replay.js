@@ -18,6 +18,12 @@ let current = cases.find(item => item.id === 'P101');
 let index = 0;
 let playing = false;
 let timer = null;
+let resumeAfterInspection = false;
+const stories = {
+  P101: ['Rebook a missed pickup', 'Choose a replacement window for Anna and follow the booking.', 'mail'],
+  P102: ['Where is the driver?', 'Check the last checkpoint and follow the inquiry when the carrier stays silent.', 'truck'],
+  P107: ['The booking reply goes missing', 'Watch the agent handle a request that may already have gone through.', 'clock']
+};
 
 function element(tag, className, text) {
   const item = document.createElement(tag);
@@ -49,6 +55,13 @@ function displayFacts(facts) {
 }
 function messageBody(step, turn) {
   const body = element('div','event-content');
+  if (step.kind === 'shopper' && step.channel === 'link') {
+    const selected = turn.evidence.find(item => item.startsWith('shopper explicitly accepted '));
+    if (selected) {
+      body.append(element('p',null,'Selected ' + selected.slice('shopper explicitly accepted '.length).replace(/^[A-Z]: /,'')));
+      return body;
+    }
+  }
   const slots = turn.tool_calls.find(call => call.tool === 'carrier.available_slots');
   const options = step.kind === 'agent' && slots ? Object.entries(slots.result) : [];
   const slotText = options.map(([code, slot]) => code + ': ' + slot).join(' or ');
@@ -60,7 +73,14 @@ function messageBody(step, turn) {
   body.append(element('p',null,step.text.slice(0,-suffix.length).trimEnd()));
   const grid = element('div','slots');
   for (const [code, label] of options) {
-    const card = element('div','slot');
+    const interactive = current.id === 'P101' && !!report.slot_choices[code];
+    const card = element(interactive ? 'button' : 'div','slot');
+    if (interactive) {
+      card.type = 'button';
+      card.dataset.choice = code;
+      card.setAttribute('aria-label','Choose ' + label);
+      card.addEventListener('click',() => chooseSlot(code));
+    }
     const cut = label.indexOf(', ');
     const day = cut < 0 ? label : label.slice(0,cut);
     card.append(element('span','slot-code',code),element('strong',null,day));
@@ -68,6 +88,7 @@ function messageBody(step, turn) {
     grid.append(card);
   }
   body.append(grid);
+  if (current.id === 'P101') body.append(element('span','choice-hint','Pick a time yourself, or follow Anna’s reply.'));
   return body;
 }
 function stamp(at) {
@@ -102,8 +123,60 @@ function chatEntry(step,turn) {
   chat.append(avatar,content);
   return chat;
 }
+function actionGuide(step) {
+  if (step.channel === 'route_check') return ['Read the carrier’s most recent checkpoint.', 'A timestamped report, or an unknown location. A depot departure cannot establish an arrival time.'];
+  if (step.title === 'Ask the carrier what happened') return ['Open one inquiry against the original visit.', 'A carrier reply before the promised update. If it stays silent, Support takes over.'];
+  if (step.channel === 'carrier_request') return ['Recheck the chosen window, the payer and the allowed fee. Submit the request once.', 'A booking reference from the carrier before telling the shopper the pickup is booked.'];
+  if (step.channel === 'carrier_response') return ['Read the carrier’s response to the booking request.', 'A confirmed reference and window that can be sent to the shopper.'];
+  if (step.channel === 'carrier_record') return ['Read the event against the existing return.', 'Evidence of what happened to the original visit. A duplicate event keeps the original offer open.'];
+  if (step.kind === 'support') return ['Give the assigned team the return record and the open question.', step.text];
+  if (step.kind === 'timer') return ['Reopen the case when the promised update is due.', 'Fresh carrier evidence, or an update to the shopper while Support follows up.'];
+  if (step.title === 'Booking still unconfirmed') return ['Check whether the original booking returned a reference.', 'If the result is uncertain, keep the possible visit open and ask Support to verify it before any retry.'];
+  if (step.facts.some(f => f.label === 'Available windows')) return ['Check the missed visit, the merchant’s rebooking terms and carrier availability.', 'A current window that the shopper can accept without a charge.'];
+  return ['Read the latest evidence on the return.', 'A verified status that the agent can use to choose the next action.'];
+}
+function inspect(title, owner, fields) {
+  resumeAfterInspection = playing;
+  setPlaying(false);
+  get('inspection-title').textContent = title;
+  get('inspection-owner').textContent = owner;
+  const body = get('inspection-body');
+  body.replaceChildren();
+  for (const [label,value] of fields) {
+    if (value) body.append(element('h3',null,label),typeof value === 'string' ? element('p',null,value) : value);
+  }
+  get('inspection').showModal();
+  get('close-inspection').focus();
+}
+function inspectStep(step,pending=false) {
+  const [action,expected] = actionGuide(step);
+  const result = step.facts.length ? displayFacts(step.facts) : step.text;
+  const fields = [['Action',action]];
+  if (step.title === 'Request the new pickup') {
+    const email = current.turns[step.turn].event_source === 'shopper_message';
+    fields.push(['How the window was chosen',email
+      ? 'The shopper named one day in the email. A rule matched it to a single available window.'
+      : 'The shopper selected a window directly from the current offer.']);
+  }
+  fields.push(['Expected outcome',expected], ['Recorded result',pending ? 'Waiting for this step to finish.' : result]);
+  inspect(pending ? pendingTitle(step) : step.title, pending ? 'Action in progress' : actors[step.kind][1],
+    fields);
+}
+function pendingTitle(step) {
+  if (step.channel === 'route_check') return 'Checking the last driver update';
+  if (step.channel === 'carrier_request') return step.title === 'Ask the carrier what happened' ? 'Opening a carrier inquiry' : 'Submitting the selected window';
+  if (step.channel === 'carrier_response') return 'Reading the booking response';
+  if (step.kind === 'carrier') return 'Reading a carrier update';
+  if (step.kind === 'support') return 'Passing the case to Support';
+  if (step.kind === 'timer') return 'Checking the promised update';
+  if (step.kind === 'record') return 'Checking the booking response';
+  return 'Checking the pickup record';
+}
 function actionEntry(step) {
-  const block = element('div','action');
+  const block = element('button','action');
+  block.type = 'button';
+  block.setAttribute('aria-haspopup','dialog');
+  block.addEventListener('click',() => inspectStep(step));
   block.dataset.kind = step.kind;
   block.dataset.channel = step.channel;
   const [glyph,actor] = actors[step.kind];
@@ -114,9 +187,11 @@ function actionEntry(step) {
   if (step.destination && step.destination !== actor) author.append(icon('arrow'),step.destination);
   if (step.channel === 'carrier_record' && !step.destination) author.textContent = 'Carrier record';
   row.append(avatar,author,stamp(step.at));
-  block.append(row,element('h3',null,step.title));
-  if (step.text) block.append(element('p',null,step.text));
-  if (step.facts.length) block.append(displayFacts(step.facts));
+  block.append(row,element('span','action-title',step.title));
+  const summary = step.facts[0];
+  const shortText = summary ? summary.label + ' · ' + summary.value : step.text;
+  if (shortText) block.append(element('span','action-summary',shortText));
+  block.append(element('span','inspect-link','Inspect action ↗'));
   return block;
 }
 function appendEntry(position,animate) {
@@ -163,6 +238,9 @@ function renderRecords() {
 function caseStatus() {
   const step = current.steps[index];
   if (step.channel === 'carrier_response') return 'Carrier confirmed';
+  if (step.channel === 'carrier_request' && step.title === 'Request the new pickup') return 'Booking requested';
+  if (step.channel === 'route_check') return 'Checking route';
+  if (step.channel === 'carrier_request' && step.title === 'Ask the carrier what happened') return 'Awaiting carrier';
   if (step.title === 'Booking still unconfirmed') return 'Booking unconfirmed';
   const complete = current.steps[index+1]?.turn !== step.turn;
   const turn = current.turns[complete ? step.turn : step.turn-1];
@@ -185,6 +263,9 @@ function render(scroll=true,animate=true) {
   get('progress').value = index+1;
   get('back').disabled = index === 0;
   const end = index === current.steps.length-1;
+  feed.querySelectorAll('button[data-choice]').forEach(button => {
+    button.disabled = current.steps[index].kind !== 'agent' || current.steps[index].turn !== 0;
+  });
   buttonContent(get('next'),end ? 'Replay' : 'Next event',end ? 'return' : 'arrow');
   const status = caseStatus();
   const badge = get('case-status');
@@ -197,62 +278,108 @@ function render(scroll=true,animate=true) {
 }
 function setPlaying(on) {
   clearTimeout(timer);
+  get('pending').hidden = true;
+  get('pending').replaceChildren();
   playing = on;
-  buttonContent(get('play'),on ? 'Pause' : 'Play story',on ? 'pause' : 'play',true);
+  get('start-action').hidden = on || index !== 0;
+  if (!get('start-action').hidden && current.steps[1]) {
+    buttonContent(get('start-action'),'Next · '+pendingTitle(current.steps[1]),'play',true);
+  }
+  buttonContent(get('play'),on ? 'Pause' : index === current.steps.length-1 ? 'Play again' : 'Play',on ? 'pause' : 'play',true);
   get('play').setAttribute('aria-pressed',String(on));
-  if (on) schedule();
+  if (on) schedule(true);
 }
-function schedule() {
-  const step = current.steps[index];
-  const words = step.text.split(/\s+/).length + step.facts.length*3;
-  timer = setTimeout(() => {
-    index++;
-    render();
-    if (index === current.steps.length-1) setPlaying(false);
-    else schedule();
-  },Math.min(12500,Math.max(3200,1400+words*205)));
+function showPending(step) {
+  const pending = get('pending');
+  const chat = inConversation(step);
+  const name = step.kind === 'shopper' && current.id === 'P101' ? 'Anna' : actors[step.kind][1];
+  const liveText = chat ? (step.channel === 'link' ? 'Selecting a pickup window' : name + ' is typing') : pendingTitle(step);
+  const line = element(chat ? 'div' : 'button','activity-line');
+  if (!chat) {
+    line.type = 'button';
+    line.setAttribute('aria-haspopup','dialog');
+    line.addEventListener('click',() => inspectStep(step,true));
+  }
+  const dots = element('span','typing-dots');
+  dots.setAttribute('aria-hidden','true');
+  dots.append(element('i'),element('i'),element('i'));
+  line.append(icon(actors[step.kind][0]),element('span',null,liveText),dots);
+  if (!chat) line.append(element('span','inspect-cue','↗'));
+  pending.replaceChildren(line);
+  pending.hidden = false;
+  const view = get('transcript');
+  view.scrollTop = view.scrollHeight;
+}
+function schedule(immediate=false) {
+  const next = current.steps[index+1];
+  if (!next) {setPlaying(false); return;}
+  const reveal = () => {
+    showPending(next);
+    timer = setTimeout(() => {
+      get('pending').hidden = true;
+      index++;
+      render();
+      schedule();
+    }, inConversation(next) ? 750 : 620);
+  };
+  if (immediate) reveal();
+  else {
+    const last = current.steps[index];
+    const choice = current.id === 'P101' && last.kind === 'agent' && last.turn === 0;
+    timer = setTimeout(reveal, choice ? 3300 : inConversation(last) ? 1450 : 850);
+  }
+}
+function chooseSlot(code) {
+  if (current.id !== 'P101' || current.steps[index].kind !== 'agent' || current.steps[index].turn !== 0) return;
+  setPlaying(false);
+  current = report.slot_choices[code];
+  index = current.steps.findIndex(step => step.kind === 'shopper' && step.channel === 'link');
+  render();
+  get('play').focus({preventScroll:true});
+  setPlaying(true);
 }
 function moveTo(position) {
   if (position < 0 || position >= current.steps.length) return;
-  setPlaying(false);
+  if (position === 0 && current.id === 'P101') {
+    selectCase(cases.find(item => item.id === 'P101'));
+    return;
+  }
   index = position;
+  setPlaying(false);
   render();
 }
-function selectCase(item,opening=false) {
-  setPlaying(false);
+function selectCase(item) {
   current = item;
-  index = opening ? Math.min(2,item.steps.length-1) : 0;
+  index = 0;
+  setPlaying(false);
   get('feed').replaceChildren();
-  get('case-title').textContent = item.id === 'P101' ? 'Anna’s return pickup' : item.label;
+  get('case-title').textContent = stories[item.id]?.[0] || item.label;
   get('details').open = false;
   get('records').replaceChildren();
   render(false,false);
   get('transcript').scrollTop = 0;
 }
 function renderLibrary() {
-  const query = get('search').value.trim().toLowerCase();
-  const hits = cases.filter(item => [item.id,item.label,item.group].join(' ').toLowerCase().includes(query));
-  get('library-count').textContent = hits.length + (hits.length === 1 ? ' scenario' : ' scenarios');
   const list = get('library-list');
   list.replaceChildren();
-  for (const group of new Set(hits.map(item => item.group))) {
-    list.append(element('h3',null,group));
-    for (const item of hits.filter(example => example.group === group)) {
+  for (const item of cases.filter(example => stories[example.id])) {
+      const [title,summary,glyph] = stories[item.id];
       const button = element('button','case-option');
       button.type = 'button';
       button.setAttribute('aria-current',String(item.id === current.id));
       button.dataset.caseId = item.id;
-      button.append(element('span',null,item.label),element('span',null,item.id));
+      const copy = element('span','story-copy');
+      copy.append(element('strong',null,title),element('small',null,summary));
+      button.append(icon(glyph),copy,icon('arrow'));
       button.addEventListener('click',() => {
         get('library').close();
         history.replaceState(null, '', '#recovery');
         showMode('recovery');
         selectCase(item);
+        get('play').focus({preventScroll:true});
       });
       list.append(button);
-    }
   }
-  if (!hits.length) list.append(element('p',null,'No matching scenarios. Try a different word or case ID.'));
 }
 get('next').addEventListener('click',() => moveTo((index+1)%current.steps.length));
 get('back').addEventListener('click',() => moveTo(index-1));
@@ -260,9 +387,13 @@ get('details').addEventListener('toggle',() => {
   if (get('details').open) {setPlaying(false); renderRecords();}
 });
 get('transcript').addEventListener('wheel',() => {if (playing) setPlaying(false);},{passive:true});
-get('transcript').addEventListener('touchstart',() => {if (playing) setPlaying(false);},{passive:true});
+get('transcript').addEventListener('touchmove',() => {if (playing) setPlaying(false);},{passive:true});
 get('transcript').addEventListener('keydown',event => {
   if (['PageUp','PageDown','ArrowUp','ArrowDown','Home','End'].includes(event.key) && playing) setPlaying(false);
+});
+get('start-action').addEventListener('click',() => {
+  get('play').focus({preventScroll:true});
+  setPlaying(true);
 });
 get('play').addEventListener('click',() => {
   if (!playing && index === current.steps.length-1) moveTo(0);
@@ -270,10 +401,8 @@ get('play').addEventListener('click',() => {
 });
 get('browse').addEventListener('click',() => {
   setPlaying(false);
-  get('search').value = '';
   renderLibrary();
   get('library').showModal();
-  get('search').focus();
 });
 get('close-library').addEventListener('click',() => get('library').close());
 get('library').addEventListener('keydown',event => {
@@ -282,8 +411,17 @@ get('library').addEventListener('keydown',event => {
     get('library').close();
   }
 },true);
-get('search').addEventListener('input',renderLibrary);
-document.addEventListener('visibilitychange',() => {if (document.hidden) setPlaying(false);});
+get('close-inspection').addEventListener('click',() => get('inspection').close());
+get('inspection').addEventListener('close',() => {
+  if (resumeAfterInspection && !document.hidden && !get('recovery').hidden) {
+    get('play').focus({preventScroll:true});
+    setPlaying(true);
+  }
+  resumeAfterInspection = false;
+});
+document.addEventListener('visibilitychange',() => {
+  if (document.hidden) {resumeAfterInspection = false; setPlaying(false);}
+});
 
 function showMode(mode) {
   setPlaying(false);
@@ -295,7 +433,7 @@ function showMode(mode) {
 }
 
 function readLocation() {
-  showMode(['#recovery','#conversation'].includes(location.hash) ? 'recovery' : 'before-visit');
+  showMode(location.hash === '#before-visit' ? 'before-visit' : 'recovery');
 }
 
 for (const link of document.querySelectorAll('a[href="#before-visit"],a[href="#recovery"]')) {
@@ -320,6 +458,14 @@ function renderVisit(event) {
   get('visit-owner').textContent = decision.action === 'ask' ? 'Message to the shopper' : 'Next action';
   get('visit-action').textContent = decision.title;
   get('visit-note').textContent = decision.note;
+  get('visit-inspect').onclick = () => inspect(decision.title, 'First-visit check', [
+    ['Carrier record',get('visit-stage').textContent],
+    ['Address evidence',get('visit-address').textContent],
+    ['Decision',decision.note],
+    ['What happens next',decision.action === 'ask' || decision.action === 'await_detail'
+      ? 'Wait for the shopper to confirm the missing access detail.'
+      : 'Follow the visit in the carrier record. Only a collection scan confirms that the parcel was collected.']
+  ]);
   const open = decision.action === 'ask' || decision.action === 'await_detail';
   get('visit-update').hidden = !open;
   get('visit-dispute').hidden = !open;
@@ -339,6 +485,6 @@ get('visit-reset').addEventListener('click', () => {
   renderVisit();
   get('visit-example').focus();
 });
-selectCase(current,true);
+selectCase(current);
 renderVisit();
 readLocation();

@@ -123,6 +123,7 @@ def finish(case, tools, booking):
 
 
 def waiting(case, tools):
+    departure = tools.last_depot_departure(case.case_id)
     inquiry, started = tools.inquire(case.case_id, WAIT)
     cutoff = started + WAIT
     case.note(f"carrier inquiry {inquiry}, opened {started.isoformat()}")
@@ -130,7 +131,7 @@ def waiting(case, tools):
         case.support_reviewing_visit = True
         return handoff(case, tools, "Carrier silent",
                        "Verify the attempt with the carrier and update the shopper.")
-    return case.reply(State.WAITING_CARRIER, checking_carrier(case, inquiry, tools.local_time(cutoff)))
+    return case.reply(State.WAITING_CARRIER, checking_carrier(case, inquiry, tools.local_time(cutoff), departure))
 
 
 def present_windows(case, tools, *, refresh=False, choose_again=False, repeat_offer=False, complaint=None, choice=None):

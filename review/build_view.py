@@ -9,17 +9,29 @@ from replay_steps import replay_steps
 HERE = Path(__file__).resolve().parent
 DEMO = HERE.parent / "agent" / "demo.py"
 
-
-def build():
+def simulate(*args):
     run = subprocess.run(
-        [sys.executable, "-B", "-X", "utf8", str(DEMO), "--report"],
+        [sys.executable, "-B", "-X", "utf8", str(DEMO), *args],
         cwd=DEMO.parent, check=True, stdout=subprocess.PIPE, encoding="utf-8",
     )
-    report = json.loads(run.stdout)
-    if not report["cases"] or any(not case["turns"] for case in report["cases"]):
-        raise ValueError("Each replay needs at least one recorded turn.")
+    return json.loads(run.stdout)
+
+
+def build():
+    report = simulate("--report")
+    featured = {"P101", "P102", "P107", "P118"}
+    report["cases"] = [case for case in report["cases"] if case["id"] in featured]
+    if {case["id"] for case in report["cases"]} != featured:
+        raise ValueError("Missing a featured pickup case.")
     for case in report["cases"]:
         case["steps"] = replay_steps(case)
+    offer = next(case for case in report["cases"] if case["id"] == "P101")["turns"][0]
+    slots = next(call["result"] for call in offer["tool_calls"] if call["tool"] == "carrier.available_slots")
+    report["slot_choices"] = {}
+    for code in slots:
+        choice = simulate("P101", "--choose", code, "--json")
+        choice["steps"] = replay_steps(choice)
+        report["slot_choices"][code] = choice
     embedded = json.dumps(report, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     template = (HERE / "view_template.html").read_text(encoding="utf-8")
     assets = {
