@@ -1,0 +1,57 @@
+{
+  "model": "qwen2.5:1.5b",
+  "messages": {
+    "I’ll be at work tomorrow. Could someone come on Friday instead?": {
+      "model_status": "answered",
+      "topic": "shopper_schedule",
+      "next_check": "Check the original booking and available alternatives."
+    },
+    "My return email has a label and a QR code. Can I just show the driver my phone?": {
+      "model_status": "answered",
+      "topic": "parcel_preparation",
+      "next_check": "Read the packing and label requirements for this service."
+    },
+    "The shop emailed me, but I haven’t heard from the carrier. Am I on today’s route?": {
+      "model_status": "answered",
+      "topic": "booking_exists",
+      "next_check": "Check whether the carrier confirmed the original request."
+    },
+    "Actually, the box is at my new address.": {
+      "model_status": "answered",
+      "topic": "address_or_entry",
+      "next_check": "Read the pickup address and access instructions."
+    }
+  },
+  "spot_check": [
+    {
+      "message": "Our buzzer is broken. Ring the brown gate instead.",
+      "expected": "address_or_entry",
+      "observed": "address_or_entry"
+    },
+    {
+      "message": "I can hand over the box in the evening but nobody is there at lunch.",
+      "expected": "shopper_schedule",
+      "observed": "address_or_entry"
+    },
+    {
+      "message": "Tengo el paquete sin etiqueta. ¿Me vale el código en el móvil?",
+      "expected": "parcel_preparation",
+      "observed": "parcel_preparation"
+    },
+    {
+      "message": "They just shut the motorway because of the flooding.",
+      "expected": "driver_disruption",
+      "observed": "driver_disruption"
+    },
+    {
+      "message": "We never got a pickup reference from the courier. Is there a booking?",
+      "expected": "booking_exists",
+      "observed": "booking_exists"
+    },
+    {
+      "message": "Is that okay?",
+      "expected": "unclear",
+      "observed": "address_or_entry"
+    }
+  ]
+}

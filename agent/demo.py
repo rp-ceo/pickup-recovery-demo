@@ -11,6 +11,7 @@ from email_reply import current_reply
 from intent import read_intent
 from pickup import Case, WAIT, handle
 from readiness import SCENARIOS, example
+from visit_stories import first_visits
 
 
 NEXT = {
@@ -145,6 +146,7 @@ def report():
             "timezone": initial.slot_timezone.key,
             "as_of": initial.now.isoformat(),
             "readiness": {name: example(name) for name in SCENARIOS},
+            "first_visits": first_visits(),
             "cases": [run_case(case_id, scripted=True) for case_id in initial.cases]}
 
 
@@ -162,9 +164,16 @@ def main():
     parser.add_argument("--advance", type=int, default=0, metavar="MINUTES", help="Simulate a follow-up timer")
     parser.add_argument("--ollama-model", help="Use an already installed local model for message interpretation")
     parser.add_argument("--report", action="store_true", help="Offline-only JSON traces for all mock cases")
+    parser.add_argument("--triage-visit", metavar="MESSAGE", help="Suggest the first check for a pre-visit message")
     parser.add_argument("--readiness", choices=SCENARIOS, help="Run a fictional first-visit check")
     parser.add_argument("--json", action="store_true", help="Machine-readable output for one mock case")
     args = parser.parse_args()
+    if args.triage_visit is not None:
+        if not args.ollama_model or not args.triage_visit.strip():
+            parser.error("--triage-visit needs a message and --ollama-model.")
+        from local_model import first_visit_check
+        print(json.dumps(first_visit_check(args.triage_visit, args.ollama_model), indent=2))
+        return
     if args.readiness:
         print(json.dumps(example(args.readiness), ensure_ascii=False, indent=2))
         return

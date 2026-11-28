@@ -19,6 +19,12 @@ def simulate(*args):
 
 def build():
     report = simulate("--report")
+    examples = json.loads((DEMO.parent / "visit_model_examples.json").read_text(encoding="utf-8"))
+    for story in report["first_visits"].values():
+        for node in story["nodes"].values():
+            suggestion = examples["messages"].get(node["message"])
+            if node["speaker"] == "Shopper" and suggestion:
+                node["model_check"] = {"model": examples["model"], "suggestion": suggestion["next_check"]}
     featured = {"P101", "P102", "P107", "P118"}
     report["cases"] = [case for case in report["cases"] if case["id"] in featured]
     if {case["id"] for case in report["cases"]} != featured:

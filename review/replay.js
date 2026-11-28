@@ -428,7 +428,7 @@ function showMode(mode) {
   setPlaying(false);
   const before = mode === 'before-visit';
   get('intro-copy').textContent = before
-    ? 'A driver is due to collect a return from home. See what the agent can fix before the driver arrives.'
+    ? 'A driver is coming to collect a return from home. Pick a risk, then choose what happens in the conversation.'
     : 'A shopper is waiting for a driver to collect a return from home. Press Play to follow the shopper, the agent and the carrier.';
   get('browse').hidden = before;
   get('before-visit').hidden = !before;
@@ -438,7 +438,10 @@ function showMode(mode) {
 }
 
 function readLocation() {
-  showMode(location.hash === '#before-visit' ? 'before-visit' : 'recovery');
+  const [section, key] = location.hash.split('/');
+  const before = section === '#before-visit';
+  if (before && key && Object.hasOwn(visitStories,key)) selectVisit(key);
+  showMode(before ? 'before-visit' : 'recovery');
 }
 
 for (const link of document.querySelectorAll('a[href="#before-visit"],a[href="#recovery"]')) {
@@ -451,61 +454,97 @@ for (const link of document.querySelectorAll('a[href="#before-visit"],a[href="#r
   });
 }
 window.addEventListener('hashchange', readLocation);
-const visitStories = {
-  entrance: 'The driver has the street address, but the building has two entrances. There is still time to add directions.',
-  route: 'The carrier says the driver is running late. It hasn’t said whether the driver can still reach the shopper today.',
-  complete: 'The shop already has the street address and the building entrance. The driver is due as planned.',
-  missed: 'The carrier has checked the visit and confirmed that the driver never collected the parcel.'
-};
-const visitReplies = {
-  updated: 'The shopper added “Entrance B” to the pickup instructions before the driver left.',
-  disputed: 'The shopper says it is a house with one door. The shop’s request for an entrance may be a mistake.',
-  pending: 'The shopper has already received the question about the entrance and has not replied yet.',
-  left: 'The driver left before the shopper answered. It is unclear whether new instructions can still reach the driver.'
-};
-const visitOwners = {
-  ask: 'Pickup agent → Shopper', carrier_ops: 'Support → Carrier', verify_address: 'Support → Shop',
-  wait: 'Pickup agent', await_detail: 'Pickup agent', recover: 'Pickup agent → Carrier'
-};
-for (const key of Object.keys(visitStories)) {
-  get('visit-example').append(new Option(report.readiness[key].label, key));
+const visitStories = report.first_visits;
+let visitKey = 'entrance';
+const visitIcons = {Shopper:'user', Carrier:'truck', 'Pickup agent':'mail', 'Case timer':'clock'};
+
+function visitMessage(who, text) {
+  const outgoing = who === 'Pickup agent';
+  const row = element('div', outgoing ? 'chat out' : 'chat');
+  const avatar = element('span','avatar');
+  avatar.append(icon(visitIcons[who] || 'file'));
+  const copy = element('div','chat-content');
+  const byline = element('div','byline');
+  byline.append(element('strong',null,who));
+  const bubble = element('div','bubble');
+  bubble.append(element('p',null,text));
+  copy.append(byline,bubble);
+  row.append(avatar,copy);
+  return row;
 }
-function renderVisit(event) {
-  const key = get('visit-example').value;
-  const record = report.readiness[key];
-  const decision = event ? record.followup[event] : record.decision;
-  get('visit-story').textContent = event ? visitReplies[event] : visitStories[key];
-  get('visit-owner').textContent = visitOwners[decision.action];
-  get('visit-action').textContent = decision.title;
-  get('visit-note').textContent = decision.note;
-  get('visit-inspect').onclick = () => {
-    const fields = [['Carrier update', event === 'left' ? 'The driver has left.' : record.stage]];
-    if (key === 'entrance' || key === 'complete') {
-      const detail = event === 'disputed' ? 'The shopper says an entrance number does not apply.' : record.address;
-      fields.push(['Pickup instructions', event === 'updated' ? record.updated_address : detail]);
-    }
-    fields.push(['What this means for the shopper', decision.note]);
-    inspect(decision.title, visitOwners[decision.action], fields);
-  };
-  const open = decision.action === 'ask' || decision.action === 'await_detail';
-  get('visit-update').hidden = !open;
-  get('visit-alternatives').hidden = !open;
-  get('visit-alternatives').open = false;
-  get('visit-recheck').hidden = event === 'pending';
-  get('visit-reset').hidden = !event;
-  get('visit-recovery').hidden = decision.action !== 'recover';
-  get('visit-choices').hidden = !open && !event && decision.action !== 'recover';
-  if (event) get(open ? 'visit-update' : 'visit-reset').focus({preventScroll:true});
+
+function visitAction(node) {
+  const decision = node.decision;
+  const button = element('button','visit-action');
+  button.type = 'button';
+  button.setAttribute('aria-haspopup','dialog');
+  const human = ['handoff','verify_address'].includes(decision.action);
+  const label = node.model_check ? 'AI suggestion · ' + node.model_check.suggestion : decision.title;
+  button.append(icon(human ? 'headset' : 'agent'),element('span',null,label),icon('search'));
+  button.addEventListener('click',() => inspect(decision.title,'Pickup workflow',[
+    ['Information received',node.evidence || node.message],
+    ['Recorded model suggestion', node.model_check && node.model_check.model + ' · ' + node.model_check.suggestion],
+    ['Workflow decision', decision.title],['Why this action',decision.note]
+  ]));
+  return button;
 }
-get('visit-example').addEventListener('change', () => renderVisit());
-get('visit-update').addEventListener('click', () => renderVisit('updated'));
-get('visit-dispute').addEventListener('click', () => renderVisit('disputed'));
-get('visit-depart').addEventListener('click', () => renderVisit('left'));
-get('visit-recheck').addEventListener('click', () => renderVisit('pending'));
-get('visit-reset').addEventListener('click', () => {
-  renderVisit();
-  get('visit-example').focus();
+
+function renderVisit(next, first = false) {
+  const story = visitStories[visitKey];
+  const node = story.nodes[next];
+  const feed = get('visit-feed');
+  if (first) feed.replaceChildren();
+  const group = element('li', 'visit-turn');
+  group.append(visitMessage(node.speaker,node.message),visitAction(node));
+  if (node.decision.reply) group.append(visitMessage('Pickup agent',node.decision.reply));
+  else group.append(element('p','visit-silent',node.decision.note));
+  feed.append(group);
+  const choices = get('visit-choices');
+  choices.replaceChildren();
+  for (const [label,target] of Object.entries(node.choices)) {
+    const button = element('button', 'visit-choice',label);
+    button.type = 'button';
+    button.addEventListener('click',() => renderVisit(target));
+    choices.append(button);
+  }
+  const hasChoices = choices.childElementCount > 0;
+  const recover = node.decision.action === 'recover';
+  get('visit-recovery').hidden = !recover;
+  get('visit-prompt').textContent = hasChoices ? 'Choose what happens next' : '';
+  get('visit-prompt').hidden = !hasChoices;
+  get('visit-reset').hidden = first;
+  const viewport = feed.parentElement;
+  viewport.scrollTop = first ? 0 : group.offsetTop - feed.offsetTop;
+  if (!first) {
+    const focus = choices.firstElementChild || get(recover ? 'visit-recovery' : 'visit-reset');
+    focus.focus({preventScroll:true});
+  }
+  get('visit-announce').textContent = node.speaker + '. ' + node.message + ' ' + node.decision.title + '. ' + node.decision.reply;
+}
+
+function selectVisit(key, share = false) {
+  visitKey = key;
+  if (share) history.replaceState(null,'','#before-visit/' + key);
+  get('visit-title').textContent = visitStories[key].title;
+  get('visit-example').value = key;
+  for (const button of get('visit-risks').children) button.setAttribute('aria-pressed',String(button.value === key));
+  renderVisit('start',true);
+}
+
+for (const [key,story] of Object.entries(visitStories)) {
+  get('visit-example').append(new Option(story.label,key));
+  const button = element('button','risk');
+  button.type = 'button';
+  button.value = key;
+  button.append(icon(story.icon),element('span',null,story.label));
+  button.addEventListener('click',() => selectVisit(key,true));
+  get('visit-risks').append(button);
+}
+get('visit-example').addEventListener('change',() => selectVisit(get('visit-example').value,true));
+get('visit-reset').addEventListener('click',() => {
+  selectVisit(visitKey);
+  get('visit-choices').firstElementChild?.focus({preventScroll:true});
 });
 selectCase(current);
-renderVisit();
+selectVisit(visitKey);
 readLocation();
