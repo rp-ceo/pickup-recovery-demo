@@ -14,13 +14,14 @@ const stateLabels = {
   CONFIRMED_AWAITING_NOTICE:'Notice pending', NEEDS_SLOT_CHOICE:'Awaiting choice', NEEDS_CLARIFICATION:'Clarifying',
   SLOT_CHANGED:'Times changed', AWAITING_REPLY:'Awaiting reply'
 };
-let current = cases.find(item => item.id === 'P101');
+let current = cases.find(item => item.id === 'P118');
 let index = 0;
 let playing = false;
 let timer = null;
 let resumeAfterInspection = false;
 const stories = {
-  P101: ['Rebook a missed pickup', 'Choose a replacement window for Anna and follow the booking.', 'mail'],
+  P118: ['The carrier reports a missed pickup', 'Offer the shopper a free replacement before they need to write. Choose which window gets booked.', 'truck'],
+  P101: ['The shopper reports a missed pickup', 'Choose a replacement window for Anna and follow the booking.', 'mail'],
   P102: ['Where is the driver?', 'Check the last checkpoint and follow the inquiry when the carrier stays silent.', 'truck'],
   P107: ['The booking reply goes missing', 'Watch the agent handle a request that may already have gone through.', 'clock']
 };
@@ -73,7 +74,7 @@ function messageBody(step, turn) {
   body.append(element('p',null,step.text.slice(0,-suffix.length).trimEnd()));
   const grid = element('div','slots');
   for (const [code, label] of options) {
-    const interactive = current.id === 'P101' && !!report.slot_choices[code];
+    const interactive = !!report.slot_choices[current.id]?.[code];
     const card = element(interactive ? 'button' : 'div','slot');
     if (interactive) {
       card.type = 'button';
@@ -88,7 +89,7 @@ function messageBody(step, turn) {
     grid.append(card);
   }
   body.append(grid);
-  if (current.id === 'P101') body.append(element('span','choice-hint','Pick a time yourself, or follow Anna’s reply.'));
+  if (report.slot_choices[current.id]) body.append(element('span','choice-hint','Choose a time to book it, or press Next event to follow the example reply.'));
   return body;
 }
 function stamp(at) {
@@ -110,7 +111,7 @@ function chatEntry(step,turn) {
   avatar.append(icon(glyph));
   const content = element('div','chat-content');
   const byline = element('div','byline');
-  byline.append(element('strong',null,who),step.channel === 'link' ? 'Rebooking link' : anna ? 'Shopper email' : 'Email', stamp(step.at));
+  byline.append(element('strong',null,who),step.channel === 'link' ? 'Rebooking link' : outgoing ? 'Email to shopper' : 'Email to pickup agent', stamp(step.at));
   const bubble = messageBody(step,turn);
   bubble.className = 'bubble';
   content.append(byline,bubble);
@@ -126,6 +127,7 @@ function chatEntry(step,turn) {
 function actionGuide(step) {
   if (step.channel === 'route_check') return ['Read the carrier’s most recent checkpoint.', 'A timestamped report, or an unknown location. A depot departure cannot establish an arrival time.'];
   if (step.title === 'Ask the carrier what happened') return ['Open one inquiry against the original visit.', 'A carrier reply before the promised update. If it stays silent, Support takes over.'];
+  if (step.title === 'Check the original booking attempt') return ['Ask for the original reference.', 'Verify the existing request before considering another booking.'];
   if (step.channel === 'carrier_request') return ['Recheck the chosen window, the payer and the allowed fee. Submit the request once.', 'A booking reference from the carrier before telling the shopper the pickup is booked.'];
   if (step.channel === 'carrier_response') return ['Read the carrier’s response to the booking request.', 'A confirmed reference and window that can be sent to the shopper.'];
   if (step.channel === 'carrier_record') return ['Read the event against the existing return.', 'Evidence of what happened to the original visit. A duplicate event keeps the original offer open.'];
@@ -158,7 +160,7 @@ function inspectStep(step,pending=false) {
       ? 'The shopper named one day in the email. A rule matched it to a single available window.'
       : 'The shopper selected a window directly from the current offer.']);
   }
-  fields.push(['Expected outcome',expected], ['Recorded result',pending ? 'Waiting for this step to finish.' : result]);
+  fields.push(['Expected outcome',expected], ['Recorded result',pending ? 'Waiting for this step to finish.' : result], ['Source code',sourceLink('agent/pickup.py','Open the Python recovery workflow')]);
   inspect(pending ? pendingTitle(step) : step.title, pending ? 'Action in progress' : actors[step.kind][1],
     fields);
 }
@@ -185,7 +187,7 @@ function actionEntry(step) {
   avatar.append(icon(glyph));
   const author = element('span','action-author',actor);
   if (step.destination && step.destination !== actor) author.append(icon('arrow'),step.destination);
-  if (step.channel === 'carrier_record' && !step.destination) author.textContent = 'Carrier record';
+  if (step.channel === 'carrier_record' && !step.destination) author.textContent = 'Carrier → Pickup agent · private update';
   row.append(avatar,author,stamp(step.at));
   block.append(row,element('span','action-title',step.title));
   const summary = step.facts[0];
@@ -319,21 +321,22 @@ function schedule(immediate=false) {
       get('pending').hidden = true;
       index++;
       render();
-      schedule();
+      if (report.slot_choices[current.id] && current.steps[index].kind === 'agent' && current.steps[index].turn === 0) setPlaying(false);
+      else schedule();
     }, inConversation(next) ? 900 : 750);
   };
   if (immediate) reveal();
   else {
     const last = current.steps[index];
-    const choice = current.id === 'P101' && last.kind === 'agent' && last.turn === 0;
     const readingTime = inConversation(last) ? Math.min(3400, 1750 + last.text.length * 8) : 1150;
-    timer = setTimeout(reveal, choice ? 4600 : readingTime);
+    timer = setTimeout(reveal, readingTime);
   }
 }
 function chooseSlot(code) {
-  if (current.id !== 'P101' || current.steps[index].kind !== 'agent' || current.steps[index].turn !== 0) return;
+  if (!report.slot_choices[current.id]?.[code] || current.steps[index].kind !== 'agent' || current.steps[index].turn !== 0) return;
   setPlaying(false);
-  current = report.slot_choices[code];
+  current = report.slot_choices[current.id][code];
+  get('feed').replaceChildren();
   index = current.steps.findIndex(step => step.kind === 'shopper' && step.channel === 'link');
   render();
   get('play').focus({preventScroll:true});
@@ -341,8 +344,8 @@ function chooseSlot(code) {
 }
 function moveTo(position) {
   if (position < 0 || position >= current.steps.length) return;
-  if (position === 0 && current.id === 'P101') {
-    selectCase(cases.find(item => item.id === 'P101'));
+  if (position === 0 && report.slot_choices[current.id]) {
+    selectCase(cases.find(item => item.id === current.id));
     return;
   }
   index = position;
@@ -428,8 +431,8 @@ function showMode(mode) {
   setPlaying(false);
   const before = mode === 'before-visit';
   get('intro-copy').textContent = before
-    ? 'A driver is coming to collect a return from home. Pick a risk, then choose what happens in the conversation.'
-    : 'A shopper is waiting for a driver to collect a return from home. Press Play to follow the shopper, the agent and the carrier.';
+    ? 'Catch a problem before the driver leaves. Choose a situation, then play the shopper or dispatch.'
+    : 'Start with a carrier report or a shopper email. Follow the return to a confirmed booking or the next promised update.';
   get('browse').hidden = before;
   get('before-visit').hidden = !before;
   get('recovery').hidden = before;
@@ -455,7 +458,7 @@ for (const link of document.querySelectorAll('a[href="#before-visit"],a[href="#r
 }
 window.addEventListener('hashchange', readLocation);
 const visitStories = report.first_visits;
-let visitKey = 'entrance';
+let visitKey = 'time';
 const visitIcons = {Shopper:'user', Carrier:'truck', 'Pickup agent':'mail', 'Case timer':'clock'};
 
 function visitMessage(who, text) {
@@ -465,11 +468,28 @@ function visitMessage(who, text) {
   avatar.append(icon(visitIcons[who] || 'file'));
   const copy = element('div','chat-content');
   const byline = element('div','byline');
-  byline.append(element('strong',null,who));
+  byline.append(element('strong',null,who),outgoing ? 'Email to shopper' : 'Email to pickup agent');
   const bubble = element('div','bubble');
   bubble.append(element('p',null,text));
   copy.append(byline,bubble);
   row.append(avatar,copy);
+  return row;
+}
+
+function sourceLink(path, label) {
+  const link = element('a',null,label);
+  link.href = 'https://github.com/rp-ceo/pickup-recovery-demo/blob/main/' + path;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  return link;
+}
+
+function visitRecord(label, message, glyph, channel) {
+  const row = element('div','visit-record');
+  row.dataset.channel = channel;
+  const header = element('div','record-label');
+  header.append(icon(glyph),element('strong',null,label));
+  row.append(header,element('p',null,message));
   return row;
 }
 
@@ -478,13 +498,14 @@ function visitAction(node) {
   const button = element('button','visit-action');
   button.type = 'button';
   button.setAttribute('aria-haspopup','dialog');
-  const human = ['handoff','verify_address'].includes(decision.action);
-  const label = node.model_check ? 'AI suggestion · ' + node.model_check.suggestion : decision.title;
+  const human = decision.action === 'handoff';
+  const label = decision.title;
   button.append(icon(human ? 'headset' : 'agent'),element('span',null,label),icon('search'));
   button.addEventListener('click',() => inspect(decision.title,'Pickup workflow',[
     ['Information received',node.evidence || node.message],
     ['Recorded model suggestion', node.model_check && node.model_check.model + ' · ' + node.model_check.suggestion],
-    ['Workflow decision', decision.title],['Why this action',decision.note]
+    ['Workflow decision', decision.title], ['Reason',decision.note],
+    ['Source code', sourceLink('agent/readiness.py','Open the Python decision rules')]
   ]));
   return button;
 }
@@ -492,10 +513,28 @@ function visitAction(node) {
 function renderVisit(next, first = false) {
   const story = visitStories[visitKey];
   const node = story.nodes[next];
+  const statuses = {
+    ask:'Awaiting shopper', remind:'Reminder sent', ask_address:'Awaiting address', coverage:'Checking coverage',
+    offer_address:'Awaiting consent', amend_address:'Change requested', confirm_address:'New address confirmed',
+    send_directions:'Awaiting dispatch', acknowledge:'Original visit kept', handoff:'With Support',
+    carrier_ops:'Awaiting dispatch', check_status:'Checking booking', offer_change:'Awaiting choice',
+    verify_change:'Time unconfirmed', confirm_change:'New time confirmed', close:'Parcel collected',
+    recover:'Miss confirmed', wait:'Original visit kept', await_detail:'Awaiting shopper', notify:'Visit confirmed'
+  };
+  get('visit-status').textContent = statuses[node.decision.action] || 'Pickup open';
   const feed = get('visit-feed');
   if (first) feed.replaceChildren();
   const group = element('li', 'visit-turn');
-  group.append(visitMessage(node.speaker,node.message),visitAction(node));
+  if (node.speaker === 'Shopper') group.append(visitMessage(node.speaker,node.message));
+  else if (node.speaker === 'Carrier') group.append(visitRecord('Carrier → Pickup agent · private update',node.message,'truck','carrier'));
+  else group.append(visitRecord(node.speaker + ' · internal',node.message,'file','internal'));
+  group.append(visitAction(node));
+  if (node.model_check) {
+    group.append(element('small','visit-model','Recorded AI suggestion · ' + node.model_check.suggestion));
+  }
+  if (node.decision.carrier_request) {
+    group.append(visitRecord('Pickup agent → Carrier · private request',node.decision.carrier_request,'truck','carrier'));
+  }
   if (node.decision.reply) group.append(visitMessage('Pickup agent',node.decision.reply));
   else group.append(element('p','visit-silent',node.decision.note));
   feed.append(group);
@@ -510,11 +549,11 @@ function renderVisit(next, first = false) {
   const hasChoices = choices.childElementCount > 0;
   const recover = node.decision.action === 'recover';
   get('visit-recovery').hidden = !recover;
-  get('visit-prompt').textContent = hasChoices ? 'Choose what happens next' : '';
+  get('visit-prompt').textContent = 'Choose what happens next';
   get('visit-prompt').hidden = !hasChoices;
   get('visit-reset').hidden = first;
   const viewport = feed.parentElement;
-  viewport.scrollTop = first ? 0 : group.offsetTop - feed.offsetTop;
+  viewport.scrollTop = first ? 0 : group.offsetTop;
   if (!first) {
     const focus = choices.firstElementChild || get(recover ? 'visit-recovery' : 'visit-reset');
     focus.focus({preventScroll:true});

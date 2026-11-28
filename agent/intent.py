@@ -62,7 +62,8 @@ COMPLETED_COLLECTION = (
     rf"{COURIER} (?:now |already )?has {PARCEL}",
     rf"and (?:now |already )?(?:has|took|collected|picked up) {PARCEL}",
     rf"and (?:just |finally )?picked {PARCEL} up",
-    rf"(?:he|she|they) (?:just |already )?(?:took|collected|picked up) {PARCEL}",
+    rf"(?:he|she|they|you)(?:'ve|'s| have| has)? (?:just |already )?(?:took|taken|collected|picked up) {PARCEL}",
+    rf"{PARCEL} (?:went|left|is|was) (?:already |now )?with (?:the|our|your|a) {COURIER}",
     rf"(?:handed|gave) {PARCEL} (?:in|over)",
     rf"(?:i|we)(?:'ve| have)? (?:already )?(?:posted|mailed|returned) {PARCEL}",
     rf"(?:i|we)(?:'ve| have)? (?:already )?(?:taken|took|brought|dropped off|left|handed in) {PARCEL} "
@@ -224,7 +225,7 @@ REPORTED_MISS = re.compile(
     r"no (?:vino|llego|ha venido|lo recogieron)|recogida (?:fallida|fallo))\b")
 PARCEL_STILL_HERE = re.compile(
     r"(?:i|we) still have (?:it|(?:the|my|our) (?:parcel|package|box|return))|"
-    r"(?:it|(?:the|my|our) (?:parcel|package|packaging|box|return))(?: is|'s) still (?:here|with me|with us)|"
+    r"(?:it|(?:the|my|our) (?:parcel|package|packaging|box|return))(?: is|'s) still (?:here|at home|with me|with us)|"
     r"(?:i|we) (?:never|haven't|have not) handed (?:it|the parcel|the package) over|"
     r"(?:aun|todavia|sigo) (?:tengo|teniendo) (?:el paquete|la caja)|"
     r"(?:el paquete|la caja) (?:sigue|esta) (?:aqui|conmigo)")
@@ -315,7 +316,12 @@ CHANGED_VISIT = re.compile(
 
 def booking_concern(message):
     text = plain_spanish(message).replace("\u2019", "'")
-    return bool(CUSTODY_REPORT.search(text) or CHANGED_VISIT.search(text))
+    if COLLECTION_QUESTION.search(text) or any(DOUBTS_COLLECTION.search(text[:match.start()])
+                                               for match in ALREADY_COLLECTED.finditer(text)):
+        return True
+    return any((CUSTODY_REPORT.search(part) or CHANGED_VISIT.search(part))
+               and not PARCEL_STILL_HERE.fullmatch(part.strip())
+               for part in CLAUSE_BREAK.split(text))
 
 
 def explicit_intent(text):

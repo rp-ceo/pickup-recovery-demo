@@ -2,6 +2,21 @@ from dataclasses import asdict, dataclass, replace
 
 
 @dataclass(frozen=True)
+class AddressChange:
+    requested: str = ""
+    booking_ref: str = ""
+    window: str = ""
+    covered: bool = None
+    fee_cents: int = None
+    accepted: bool = False
+    amendment_sent: bool = False
+    inquiry_sent: bool = False
+    confirmed_ref: str = ""
+    confirmed_address: str = ""
+    confirmed_window: str = ""
+
+
+@dataclass(frozen=True)
 class Visit:
     stage: str
     required_detail: str = ""
@@ -13,6 +28,12 @@ class Visit:
     carrier_window: str = ""
     original_released: bool = False
     update_due: bool = False
+    address_change: AddressChange = None
+    reminder_due: bool = False
+    opted_in: bool = False
+    original_window: str = ""
+    directions: str = ""
+    saved_directions: str = ""
 
 
 @dataclass(frozen=True)
@@ -21,6 +42,53 @@ class Decision:
     title: str
     note: str
     reply: str = ""
+    carrier_request: str = ""
+
+
+def check_address(change, overdue):
+    if not change.requested:
+        return Decision("ask_address", "Request the collection address",
+                        "The shopper can provide the new address before the driver leaves.",
+                        "Where should we collect the parcel? Please send the new street address and postcode. Your existing pickup is still booked.")
+    if not change.booking_ref or not change.window:
+        return Decision("handoff", "Find the original booking",
+                        "Support needs the original appointment before any amendment.",
+                        "Support is checking your original booking. I can’t confirm collection at the new address yet.")
+    free = type(change.fee_cents) is int and change.fee_cents == 0
+    if change.covered is False or (change.fee_cents is not None and not free):
+        return Decision("handoff", "Ask Support for another collection option",
+                        "The new stop is outside coverage or carries a fee. No change was authorised.",
+                        "We can’t move this pickup to the new address for free. The original booking is still in place. Support will update you by noon today with the available alternatives.")
+    if overdue and not (change.confirmed_ref and change.accepted is True and change.covered is True and free):
+        return Decision("handoff", "Have Support verify the existing appointment",
+                        "The carrier has not verified the requested address and time on the original booking.",
+                        "I still can’t confirm where the driver will go. Support is checking the original booking and will update you by noon today. Please keep the parcel with you.")
+    if change.covered is not True or change.fee_cents is None:
+        if change.inquiry_sent:
+            return Decision("await_coverage", "Wait for the open coverage inquiry", "Dispatch already has the address and booking reference.")
+        return Decision("coverage", "Check coverage and price",
+                        "Ask dispatch about the new address on the existing visit.",
+                        "I’ve asked whether the driver can collect there in the same window at no extra cost. I’ll update you by 11:30 today.",
+                        f"Can booking {change.booking_ref} move to {change.requested} in its current window? Please confirm coverage and the shopper fee.")
+    if change.accepted is not True:
+        return Decision("offer_address", "Offer the verified address change",
+                        "The carrier can serve the new stop at no cost to the shopper.",
+                        f"The carrier can collect at {change.requested}, {change.window}, for free. Shall I move the pickup there?")
+    if change.confirmed_ref or change.confirmed_address or change.confirmed_window:
+        if (change.confirmed_ref, change.confirmed_address, change.confirmed_window) == (
+                change.booking_ref, change.requested, change.window):
+            return Decision("confirm_address", "Confirm the address on the existing booking",
+                            "The carrier returned the same booking reference, the requested address and the agreed window.",
+                            f"Your pickup is confirmed at {change.requested}, {change.window}. The driver will use the new address. There is one visit.")
+        return Decision("handoff", "Reconcile the carrier’s reply",
+                        "The returned booking, address or window differs from the agreed change.",
+                        "The carrier’s reply doesn’t match your request. Support will verify the address and time before we confirm anything.")
+    if change.amendment_sent:
+        return Decision("await_amendment", "Wait for the carrier’s confirmation", "Dispatch already has the amendment on the original booking.")
+    return Decision("amend_address", "Request one change to the existing visit",
+                    "Apply the shopper’s choice to the original booking and wait for a matching confirmation.",
+                    "I’ve requested the change. I’ll confirm the address once the carrier updates the booking.",
+                    f"Update {change.booking_ref} to {change.requested}, keeping {change.window}. Return the updated stop on that same booking.")
 
 
 def check_visit(visit):
@@ -37,10 +105,12 @@ def check_visit(visit):
         if visit.stage == "route_exception":
             return Decision("carrier_ops", "Ask the carrier if the driver can still come",
                             "A road closure can delay a route. Only the carrier can confirm whether it can reach this address.",
-                            "A road closure is delaying your driver. I’ve asked whether they can still come today. I’ll update you by 11:30, even if I’m still waiting.")
+                            "A road closure may affect your 12:00–16:00 pickup. I’ve asked dispatch whether the driver can reach you. I’ll update you by 11:30 today, even if they haven’t replied.",
+                            "Can the driver still reach this stop within 12:00–16:00 today? Please confirm or report the missed visit.")
         return Decision("check_status", "Check the original request with the carrier",
                         "A shop confirmation alone cannot establish whether the driver has this stop. A second request could book two visits.",
-                        "Your shop requested a pickup. I’m checking whether the carrier has it on the driver’s route. I’ll update you by 11:30.")
+                        "Your shop requested a pickup. I’m checking whether the carrier has it on the driver’s route. I’ll update you by 11:30 today.",
+                        "Is the original pickup request on today’s route? Please confirm the existing stop before we request anything else.")
     if visit.stage == "change_requested":
         if visit.chosen_window and visit.carrier_window == visit.chosen_window and visit.original_released:
             return Decision("confirm_change", "Confirm the replacement window",
@@ -52,38 +122,55 @@ def check_visit(visit):
                             "It’s 11:30 and the new time is still unconfirmed. Your original visit may still go ahead. Support will update you by noon.")
         return Decision("verify_change", "Check the change against the original visit",
                         "The original appointment may still go ahead until the carrier confirms the swap.",
-                        "I’ve asked about the new time. Your original pickup may still go ahead. I’ll update you by 11:30.")
+                        "I’ve asked about the new time. Your original pickup may still go ahead. I’ll update you by 11:30 today.",
+                        f"Please switch the existing visit to {visit.chosen_window} and confirm the original visit is released." if visit.chosen_window else "")
     if visit.stage == "dispatched":
         if visit.required_detail and not visit.detail_on_file:
             return Decision("carrier_ops", "Ask dispatch to reach the driver",
-                            "The driver is already on the road. Support must verify that new directions reached them.",
-                            "The driver has already left. I’ll check whether the carrier can still pass on your directions.")
+                            "Dispatch checks whether the driver can reach the stop. Directions can still be passed on if supplied.",
+                            "The driver has left and we’re missing an entrance. Which one should they use? I’ll check with dispatch before confirming they have it.",
+                            "The stop is missing an entrance. Can the driver still reach it, or do you need directions from the shopper?")
         return Decision("wait", "Keep the scheduled visit", "The driver has left. Wait for the next carrier update.")
     if visit.stage != "scheduled":
         return Decision("check_status", "Verify the carrier status", "Support checks the unfamiliar status before changing the visit.")
+    if visit.address_change is not None:
+        return check_address(visit.address_change, visit.update_due)
+    if visit.directions:
+        if visit.saved_directions == visit.directions:
+            return Decision("acknowledge", "Confirm the directions saved by dispatch",
+                            "The carrier returned the same pickup note the shopper supplied.",
+                            f"The driver’s pickup note now reads “{visit.directions}”. Your pickup time stays the same.")
+        if visit.saved_directions or visit.update_due:
+            return Decision("handoff", "Trace the directions with dispatch",
+                            "Support needs a matching acknowledgement on the existing visit.",
+                            "Dispatch hasn’t confirmed the driver got your directions. Support will update you by noon today.")
+        if visit.request_sent:
+            return Decision("await_detail", "Wait for the carrier to save the note", "Dispatch already has the directions.")
+        return Decision("send_directions", "Send the entrance to dispatch",
+                        "The shopper supplied the entrance. The carrier still needs to acknowledge it.",
+                        "I’ve sent that to dispatch. I’ll update you by 11:30 today, even if they haven’t replied.",
+                        f"Add “{visit.directions}” to the original stop. Please acknowledge the update.")
     if visit.issue in VISIT_ISSUES:
         return VISIT_ISSUES[visit.issue]
     if visit.issue:
         return Decision("handoff", "Ask Support to check", "The pickup record has an unfamiliar issue. Keep the visit open.")
     if not visit.required_detail or visit.detail_on_file:
-        return Decision("wait", "Keep the scheduled visit", "The pickup instructions are complete. No extra reminder is due.")
+        if visit.reminder_due and visit.opted_in and visit.original_window and not visit.request_sent:
+            return Decision("remind", "Send one day-before reminder",
+                            "The shopper opted in and the reminder is due. An unanswered reminder leaves the appointment in place.",
+                            f"Your return pickup is {visit.original_window}. Will someone be home to hand over the parcel? If the time works, you can simply keep it.")
+        return Decision("wait", "Keep the scheduled visit", "No further message is due. Keep the original booking.")
     if visit.detail_disputed:
         return Decision("verify_address", "Check the address requirement with the shop",
                         "The shopper says the requested detail does not apply. Keep the visit scheduled.",
                         "Thanks for clarifying. I’ll check the address requirement with the shop. Your pickup time stays the same.")
     if visit.request_sent:
         return Decision("await_detail", "Keep the original question open", "The shopper has already been asked. Do not send a second reminder.")
-    return Decision("ask", "Ask for the missing directions", f"The shop flagged {visit.required_detail} before dispatch.",
-                    f"The driver will collect your return from home today. Could you confirm {visit.required_detail} so they can find you?")
+    return Decision("ask", "Ask for the missing directions", f"The return is booked. The address check flagged {visit.required_detail} before the driver left.",
+                    f"The driver needs {visit.required_detail} to find you for your return pickup. What should we put on the pickup note?")
 
 
 VISIT_ISSUES = {
-    "address_saved": Decision("acknowledge", "Keep the window and confirm the saved directions",
-                             "The carrier acknowledged the updated pickup instructions before dispatch.",
-                             "Thanks. Entrance B is on the driver’s pickup instructions. Your pickup time stays the same."),
-    "address_change": Decision("verify_address", "Check coverage for the new address",
-                               "A change of address can affect the route and price. Support checks with the carrier first.",
-                               "I’ll check whether the carrier can collect from the new address. The original address is still on the booking."),
     "unavailable": Decision("offer_change", "Offer the available no-charge window",
                             "In this example the carrier offered Friday morning. The shop covers the change. The shopper still has to accept.",
                             "I can request Friday, 08:00–12:00, at no charge. Would that work for you? Your original pickup is still booked."),

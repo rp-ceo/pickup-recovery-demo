@@ -31,13 +31,18 @@ def build():
         raise ValueError("Missing a featured pickup case.")
     for case in report["cases"]:
         case["steps"] = replay_steps(case)
-    offer = next(case for case in report["cases"] if case["id"] == "P101")["turns"][0]
-    slots = next(call["result"] for call in offer["tool_calls"] if call["tool"] == "carrier.available_slots")
     report["slot_choices"] = {}
-    for code in slots:
-        choice = simulate("P101", "--choose", code, "--json")
-        choice["steps"] = replay_steps(choice)
-        report["slot_choices"][code] = choice
+    for case in report["cases"]:
+        if case["id"] not in {"P101", "P118"}:
+            continue
+        slots = next(call["result"] for call in case["turns"][0]["tool_calls"]
+                     if call["tool"] == "carrier.available_slots")
+        choices = {}
+        for code in slots:
+            choice = simulate(case["id"], "--choose", code, "--json")
+            choice["steps"] = replay_steps(choice)
+            choices[code] = choice
+        report["slot_choices"][case["id"]] = choices
     embedded = json.dumps(report, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
     template = (HERE / "view_template.html").read_text(encoding="utf-8")
     assets = {

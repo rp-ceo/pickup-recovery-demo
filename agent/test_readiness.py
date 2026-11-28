@@ -31,6 +31,13 @@ class FirstVisitTests(unittest.TestCase):
         self.assertEqual(followup["left"]["action"], "carrier_ops")
         self.assertEqual(followup["pending"]["action"], "await_detail")
 
+    def test_dispatch_must_acknowledge_the_shoppers_note(self):
+        visit = Visit("scheduled", directions="North gate, ring bell 4")
+        self.assertIn(visit.directions, check_visit(visit).carrier_request)
+        self.assertFalse(check_visit(replace(visit, request_sent=True)).carrier_request)
+        self.assertEqual(check_visit(replace(visit, saved_directions="Gate B")).action, "handoff")
+        self.assertIn(visit.directions, check_visit(replace(visit, saved_directions=visit.directions)).reply)
+
 
 class PreventionTests(unittest.TestCase):
     def test_confirmation_needs_the_agreed_time_and_release(self):
@@ -72,3 +79,41 @@ class PreventionTests(unittest.TestCase):
         def offline(payload):
             raise OSError("offline")
         self.assertEqual(first_visit_check(prompt, "local", offline)["model_status"], "unavailable_or_invalid")
+
+
+class AddressChangeTests(unittest.TestCase):
+    def setUp(self):
+        from readiness import AddressChange
+        self.change = AddressChange(requested="24 Market Street", window="Thursday morning", booking_ref="PU-42")
+
+    def action(self, change, **fields):
+        return check_visit(Visit("scheduled", address_change=change, **fields)).action
+
+    def test_coverage_fee_and_shopper_consent(self):
+        self.assertEqual(self.action(self.change), "coverage")
+        self.assertEqual(self.action(replace(self.change, inquiry_sent=True)), "await_coverage")
+        for cost in (500, -1, False, "0"):
+            self.assertEqual(self.action(replace(self.change, covered=True, fee_cents=cost)), "handoff")
+        self.assertEqual(self.action(replace(self.change, covered=False)), "handoff")
+        quote = replace(self.change, covered=True, fee_cents=0)
+        self.assertEqual(self.action(quote), "offer_address")
+        approved = replace(quote, accepted=True)
+        self.assertEqual(self.action(approved), "amend_address")
+        self.assertEqual(self.action(replace(approved, amendment_sent=True)), "await_amendment")
+
+    def test_changed_stop_needs_a_matching_carrier_receipt(self):
+        confirmed = replace(self.change, covered=True, fee_cents=0, accepted=True, confirmed_ref="PU-42",
+                            confirmed_address=self.change.requested, confirmed_window=self.change.window)
+        for error in ({"confirmed_ref": "OTHER"}, {"confirmed_address": "Old address"}, {"confirmed_window": ""}):
+            self.assertEqual(self.action(replace(confirmed, **error)), "handoff")
+        self.assertEqual(self.action(confirmed, update_due=True), "confirm_address")
+        self.assertEqual(self.action(replace(confirmed, confirmed_ref="", confirmed_address="", confirmed_window=""),
+                                     update_due=True), "handoff")
+
+    def test_reminder_requires_a_booked_window_and_subscription(self):
+        visit = Visit("scheduled", original_window="Thursday, 12:00–16:00", reminder_due=True, opted_in=True)
+        self.assertIn(visit.original_window, check_visit(visit).reply)
+        self.assertEqual(check_visit(visit).action, "remind")
+        for update in ({"request_sent": True}, {"opted_in": False}, {"reminder_due": False}, {"original_window": ""}):
+            self.assertEqual(check_visit(replace(visit, **update)).action, "wait")
+        self.assertEqual(check_visit(replace(visit, stage="collected")).action, "close")

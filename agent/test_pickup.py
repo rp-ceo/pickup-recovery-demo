@@ -1,6 +1,7 @@
 import json
 import unittest
 from datetime import timedelta
+from pathlib import Path
 
 from carrier import MockServices
 from demo import report, run_case
@@ -116,6 +117,13 @@ class PickupPolicyTests(unittest.TestCase):
                 self.assertFalse(tools.bookings)
         self.tools.cases["P101"]["window_end"] = "2026-11-24T17:00:00Z"
         self.assertEqual(self.open()["state"], "OFFERED")
+
+    def test_unreadable_carrier_record(self):
+        data = json.loads(Path(__file__).with_name("fixtures.json").read_text(encoding="utf-8"))
+        data["cases"]["P101"] = None
+        tools = MockServices(data)
+        self.assertEqual(handle(Case("P101"), tools, self.message)["state"], "HUMAN_REVIEW")
+        self.assertFalse(tools.bookings)
 
     def test_unclear_request(self):
         for text in ("My order never arrived.", "Can you help?"):

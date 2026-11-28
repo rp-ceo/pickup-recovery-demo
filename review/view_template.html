@@ -38,7 +38,7 @@
   <main>
     <div class="intro">
       <h1>Missed return <em>pickups</em></h1>
-      <p id="intro-copy">A shopper is waiting for a driver to collect a return from home. Follow what happens to the parcel.</p>
+      <p id="intro-copy">Start with a carrier report or a shopper email. Follow the return to a confirmed booking or the next promised update.</p>
     </div>
     <nav class="view-switch" aria-label="Pickup workflow">
       <a href="#recovery" id="recovery-link">After a missed pickup</a>
@@ -47,13 +47,14 @@
     <section class="window" id="before-visit" aria-labelledby="visit-title" hidden>
       <div class="visit-layout">
         <aside class="visit-menu" aria-label="First pickup scenarios">
-          <label for="visit-example">What could go wrong?</label>
+          <label for="visit-example">Before the driver arrives</label>
           <select id="visit-example"></select>
           <div id="visit-risks"></div>
         </aside>
         <div class="visit-main">
           <header class="window-head">
             <div><p class="case-type">Simulated home pickup</p><h2 id="visit-title"></h2></div>
+            <span id="visit-status" class="case-status"></span>
           </header>
           <div class="visit-thread" tabindex="0" role="region" aria-label="First pickup conversation">
             <ol id="visit-feed"></ol>
@@ -61,7 +62,7 @@
           <div class="visit-controls">
             <p id="visit-prompt"></p>
             <div id="visit-choices"></div>
-            <a href="#recovery" id="visit-recovery" hidden>See a missed-pickup recovery →</a>
+            <a href="#recovery" id="visit-recovery" hidden>Continue to a replacement pickup →</a>
             <button id="visit-reset" type="button" hidden>Replay this conversation</button>
           </div>
           <p class="sr-only" id="visit-announce" aria-live="polite"></p>
@@ -101,7 +102,7 @@
     </details>
     </div>
   </main>
-  <footer><span>Roman Petrov</span><details id="about"><summary>About this demo</summary><p>Messages, bookings and times come from a simulated return. A confirmed appointment resolves scheduling. Physical collection needs a separate carrier scan.</p><p>Booking checks run in code. Actions marked “AI suggestion” replay a local model’s response to the displayed email. The Python version can try new messages.</p></details></footer>
+  <footer><span>Roman Petrov</span><a class="source-link" href="https://github.com/rp-ceo/pickup-recovery-demo">View the code ↗</a><details id="about"><summary>About this demo</summary><p>Messages, bookings and times come from a simulated return. A confirmed appointment resolves scheduling. Physical collection needs a separate carrier scan.</p><p>Booking checks run in code. Actions marked “AI suggestion” replay a local model’s response to the displayed email. Each choice opens the result of running that case through the Python workflow. To try your own email, run the <a href="https://github.com/rp-ceo/pickup-recovery-demo/tree/main/review/local_inbox">local inbox</a>.</p></details></footer>
 </div>
 <dialog id="library" aria-labelledby="library-title">
   <div class="dialog-head"><h2 id="library-title">Choose a story</h2><button id="close-library" class="icon-button" type="button" aria-label="Close stories"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></div>

@@ -61,7 +61,8 @@ class MockServices:
         self.now = self.local_time(self.now)
         self.cases = data["cases"]
         for record in self.cases.values():
-            record.setdefault("window_end", self.window_end)
+            if isinstance(record, dict):
+                record.setdefault("window_end", self.window_end)
         self.merchant_policies = data["merchant_policies"]
         self.bookings = {}
         self.unacknowledged = set()

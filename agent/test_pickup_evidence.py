@@ -33,11 +33,23 @@ class PickupEvidenceTests(unittest.TestCase):
             "No vino nadie, pero al final lo dejé en un punto de recogida.",
             "Ya entregué el paquete al mensajero.",
             "Jueves, thanks. The driver just picked the box up.",
+            "Thursday is fine but you already took the box.",
+            "The parcel went with your driver ten minutes ago.",
         ):
             self.check_hold(message, "Shopper reports collection")
 
     def test_partial_collection(self):
         self.check_hold("I have two returns and the driver only picked up one of them.", "Partial collection")
+
+    def test_uncertain_handover_blocks_old_offer(self):
+        for message in ("What if you already took the box?", "I'm not sure whether the parcel went with your driver."):
+            with self.subTest(message=message):
+                case, tools = Case("P101"), MockServices()
+                handle(case, tools, "", carrier_event=True)
+                original_offer = case.offer_number
+                self.assertEqual(handle(case, tools, message)["state"], "HUMAN_REVIEW")
+                handle(case, tools, "", selected_slot="A", offer_number=original_offer)
+                self.assertFalse(tools.bookings)
 
     def test_shopper_has_nothing_to_return(self):
         self.check_hold("This is ridiculous, I no longer have anything to return.", "Pickup declined")
@@ -87,6 +99,7 @@ class PickupEvidenceTests(unittest.TestCase):
             "I called twice and the courier didn't show up.",
             "I just took one day off and the courier never showed up.",
             "Nobody came for my pickup. I never handed the parcel over.",
+            "Nobody came but the parcel is still at home.",
             "Llamé dos veces pero el mensajero no vino.",
             "No dejé el paquete en un punto de recogida, el mensajero no vino.",
         ):

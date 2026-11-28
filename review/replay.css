@@ -232,3 +232,12 @@ button.slot:disabled {opacity:.78}
 #start-action {margin:0 clamp(17px,3.4vw,42px) 16px;color:#245378;border:1px solid #c2dbed}
 #start-action:hover {background:#cee7fb}
 @media(min-width:761px) {.transcript {height:clamp(285px,42vh,455px)}}
+
+.visit-record {background:#edf2f5;color:#213c51;border-left:3px solid #8192a0;padding:9px 13px;border-radius:3px 9px 9px 3px;max-width:580px}
+.visit-record[data-channel=carrier] {border-color:#317c87;background:#e8f4f3;color:#163e49}
+.record-label {display:flex;align-items:center;gap:7px;font-size:12px;margin-bottom:3px}
+.record-label .icon {height:16px;width:16px}
+.visit-record p {font-size:14px;line-height:1.4}
+.visit-model {margin-left:39px;color:#365873;font-size:12px}
+footer .source-link,footer details a {color:inherit;text-underline-offset:3px}
+#inspection-body a {color:#165480;text-underline-offset:3px}

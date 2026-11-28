@@ -1,6 +1,6 @@
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
-from readiness import Visit, check_visit
+from readiness import AddressChange, Visit, check_visit
 
 
 def turn(speaker, message, visit, *choices, evidence=""):
@@ -9,7 +9,11 @@ def turn(speaker, message, visit, *choices, evidence=""):
 
 
 def first_visits():
+    entrance = "Entrance B, courtyard side"
     agreed = "Friday, 08:00–12:00"
+    address = AddressChange(requested="24 Market Street, 08001", booking_ref="PU-42", window="today 12:00–16:00")
+    quote = replace(address, covered=True, fee_cents=0)
+    approved = replace(quote, accepted=True)
     scan = turn("Carrier", "Collection scan received. The driver has the parcel.", Visit("collected"))
     missed = turn("Carrier", "The pickup window has ended. We confirm the driver missed this stop.",
                   Visit("confirmed_miss"))
@@ -19,16 +23,42 @@ def first_visits():
                     Visit("scheduled", issue="route_confirmed"), ("See collection scan", "scan"))
     return {
         "entrance": {
-            "label": "Address or entrance", "icon": "user", "title": "Which door should the driver use?",
+            "label": "Missing address details", "icon": "user", "title": "The driver needs a building entrance",
             "nodes": {
-                "start": turn("Pickup instructions", "Two entrances share the same street address. The booking doesn’t say which one to use.",
-                              Visit("scheduled", "which entrance to use"),
-                              ("Use entrance B", "saved"), ("I’ve moved", "moved"), ("No reply yet", "waiting")),
-                "saved": turn("Shopper", "Please use entrance B, on the courtyard side.",
-                              Visit("scheduled", issue="address_saved"), ("See collection scan", "scan"),
-                              evidence="Carrier record · Entrance B saved before dispatch."),
+                "start": turn("Shop booking", "Today, 09:00. The driver will collect a return between 12:00 and 16:00. Two entrances share this street number. The entrance field is empty.",
+                              Visit("scheduled", "the building entrance"),
+                              ("Use entrance B", "directions"), ("I’ve moved", "moved"), ("No reply yet", "waiting")),
+                "directions": turn("Shopper", "Please use entrance B, on the courtyard side.",
+                                   Visit("scheduled", directions=entrance),
+                                   ("Carrier saves the note", "saved"), ("No acknowledgement", "note_overdue")),
+                "saved": turn("Carrier", "The driver’s stop now says “Entrance B, courtyard side”. The window is unchanged.",
+                              Visit("scheduled", directions=entrance, saved_directions=entrance), ("See collection scan", "scan")),
+                "note_overdue": turn("Case timer", "11:30. Dispatch has not acknowledged the entrance note.",
+                                     Visit("scheduled", directions=entrance, request_sent=True, update_due=True)),
                 "moved": turn("Shopper", "Actually, the box is at my new address.",
-                              Visit("scheduled", issue="address_change")),
+                              Visit("scheduled", address_change=AddressChange()), ("Give my new address", "address")),
+                "address": turn("Shopper", "The parcel is at 24 Market Street, 08001.",
+                                Visit("scheduled", address_change=address),
+                                ("Carrier can collect for free", "quote"), ("Address outside route", "outside"),
+                                ("No carrier reply", "address_overdue")),
+                "quote": turn("Carrier", "Same window available at the new address. Shopper fee €0. Awaiting consent.",
+                              Visit("scheduled", address_change=quote),
+                              ("Move my pickup", "approve"), ("Keep my original address", "keep_address")),
+                "keep_address": turn("Shopper", "I can leave the parcel at the original address after all.",
+                                     Visit("scheduled", issue="available_after_all")),
+                "approve": turn("Shopper", "Yes, collect it at the new address at that time.",
+                                Visit("scheduled", address_change=approved),
+                                ("Carrier confirms the address", "amended"), ("Still unconfirmed at 11:30", "amendment_overdue")),
+                "amended": turn("Carrier", "PU-42 updated. Stop at 24 Market Street, 08001, today 12:00–16:00.",
+                                Visit("scheduled", address_change=replace(approved, confirmed_ref=approved.booking_ref,
+                                      confirmed_address=approved.requested, confirmed_window=approved.window)),
+                                ("See collection scan", "scan")),
+                "amendment_overdue": turn("Case timer", "11:30. The amendment was sent but the carrier has not confirmed which stop is on the route.",
+                                          Visit("scheduled", address_change=replace(approved, amendment_sent=True), update_due=True)),
+                "outside": turn("Carrier", "The driver on this route cannot cover the new postcode.",
+                                Visit("scheduled", address_change=replace(address, covered=False))),
+                "address_overdue": turn("Case timer", "11:30. No matching carrier confirmation on PU-42.",
+                                        Visit("scheduled", address_change=address, update_due=True)),
                 "waiting": turn("Case record", "The question about the entrance has already been sent.",
                                 Visit("scheduled", "the entrance", request_sent=True),
                                 ("The driver leaves first", "left"), ("It’s a house", "house")),
@@ -40,9 +70,14 @@ def first_visits():
             },
         },
         "time": {
-            "label": "Nobody will be home", "icon": "clock", "title": "The shopper can’t make the original time",
+            "label": "Nobody will be home", "icon": "clock", "title": "Check tomorrow’s pickup while there’s time to move it",
             "nodes": {
-                "start": turn("Shopper", "I’ll be at work tomorrow. Could someone come on Friday instead?",
+                "start": turn("Reminder timer", "Wednesday, 09:00. Tomorrow’s home pickup is booked. The shopper opted in to a reminder and hasn’t had one yet.",
+                              Visit("scheduled", reminder_due=True, opted_in=True, original_window="tomorrow, Thursday, 12:00–16:00"),
+                              ("I’ll be out", "away"), ("Someone will be home", "keep"), ("No reply", "no_reply")),
+                "no_reply": turn("Case record", "The reminder was sent. No reply has arrived.",
+                                 Visit("scheduled", reminder_due=True, opted_in=True, original_window="tomorrow, Thursday, 12:00–16:00", request_sent=True)),
+                "away": turn("Shopper", "I’ll be at work tomorrow. Could someone come on Friday instead?",
                               Visit("scheduled", issue="unavailable"),
                               ("Friday morning works", "chosen"), ("Keep my time", "keep"),
                               evidence="Carrier offer · Friday, 08:00–12:00. Shop-approved change at no cost to the shopper."),
@@ -73,7 +108,7 @@ def first_visits():
             },
         },
         "route": {
-            "label": "Road or driver delay", "icon": "truck", "title": "A road closure puts the visit at risk",
+            "label": "Road or driver delay", "icon": "truck", "title": "Can the driver still reach the shopper today?",
             "nodes": {
                 "start": turn("Carrier", "A cycling race has closed the road on today’s route. We’re checking the detour.",
                               Visit("route_exception"), ("Driver can still come", "on_route"),
@@ -84,10 +119,9 @@ def first_visits():
         "booking": {
             "label": "Booking not confirmed", "icon": "file", "title": "Does the driver actually have this stop?",
             "nodes": {
-                "start": turn("Shopper", "The shop emailed me, but I haven’t heard from the carrier. Am I on today’s route?",
+                "start": turn("Shop booking", "09:00. The shop has requested a pickup for today, but the booking has no carrier confirmation.",
                               Visit("booking_unknown"), ("Carrier finds the booking", "on_route"),
-                              ("No reply by 11:30", "overdue"), ("Carrier confirms a miss", "missed"),
-                              evidence="Shop record · Pickup requested. No carrier booking reference received."),
+                              ("No reply by 11:30", "overdue"), ("Carrier confirms a miss", "missed")),
                 "on_route": on_route, "overdue": overdue, "missed": missed, "scan": scan,
             },
         },
