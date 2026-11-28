@@ -2,7 +2,7 @@
 
 The shopper still has the parcel and has to ask the store what to do. After a verified miss, send the shopper new pickup options before they need to contact support. An email reply or a link can select an eligible replacement. If the carrier cannot confirm the visit, keep the request open and tell the shopper who will check it.
 
-[Open the interactive demo](https://rp-ceo.github.io/pickup-recovery-demo/review/Pickup_Operations.html) and choose a replacement after the carrier reports a miss. The public page plays Python-generated decisions with simulated bookings. In **Choose a story**, try the lost carrier reply to see why a second request would be risky.
+[Open the agent’s desk](https://rp-ceo.github.io/pickup-recovery-demo/review/Pickup_Operations.html) and press **Play story**. The shopper describes waiting at home. A recorded local model interprets the email, then the workflow checks the carrier record. Shopper messages and carrier requests appear in separate threads. Try accepting Thursday or reporting an old address. **Inspect** shows the model output and what the same first email produced with the model off. **Case history** holds the completed steps and their evidence.
 
 To try your own message from the project folder, run:
 

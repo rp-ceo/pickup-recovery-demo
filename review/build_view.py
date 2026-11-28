@@ -1,63 +1,100 @@
-"""Rebuild the standalone operator replay from the local agent's actual report."""
+"""Build the offline agent workspace from the pickup workflow and recorded model outputs."""
 import json
-import subprocess
 import sys
+from calendar import day_abbr, day_name
+from collections import Counter
 from pathlib import Path
 
-from replay_steps import replay_steps
+from replay_steps import branches, recovery_node, visit_node
 
 HERE = Path(__file__).resolve().parent
-DEMO = HERE.parent / "agent" / "demo.py"
-
-def simulate(*args):
-    run = subprocess.run(
-        [sys.executable, "-B", "-X", "utf8", str(DEMO), *args],
-        cwd=DEMO.parent, check=True, stdout=subprocess.PIPE, encoding="utf-8",
-    )
-    return json.loads(run.stdout)
+AGENT = HERE.parent / "agent"
+sys.path.insert(0, str(AGENT))
+from demo import run_case
+from intent import read_intent
+from local_model import classify_reply
+from visit_stories import first_visits
 
 
-def build():
-    report = simulate("--report")
-    examples = json.loads((DEMO.parent / "visit_model_examples.json").read_text(encoding="utf-8"))
-    for story in report["first_visits"].values():
-        for node in story["nodes"].values():
-            suggestion = examples["messages"].get(node["message"])
-            if node["speaker"] == "Shopper" and suggestion:
-                node["model_check"] = {"model": examples["model"], "suggestion": suggestion["next_check"]}
-    featured = {"P101", "P102", "P107", "P118"}
-    report["cases"] = [case for case in report["cases"] if case["id"] in featured]
-    if {case["id"] for case in report["cases"]} != featured:
-        raise ValueError("Missing a featured pickup case.")
-    for case in report["cases"]:
-        case["steps"] = replay_steps(case)
-    report["slot_choices"] = {}
-    for case in report["cases"]:
-        if case["id"] not in {"P101", "P118"}:
-            continue
-        slots = next(call["result"] for call in case["turns"][0]["tool_calls"]
-                     if call["tool"] == "carrier.available_slots")
-        choices = {}
-        for code in slots:
-            choice = simulate(case["id"], "--choose", code, "--json")
-            choice["steps"] = replay_steps(choice)
-            choices[code] = choice
-        report["slot_choices"][case["id"]] = choices
-    embedded = json.dumps(report, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    template = (HERE / "view_template.html").read_text(encoding="utf-8")
-    assets = {
-        "__REPLAY_CSS__": (HERE / "replay.css").read_text(encoding="utf-8"),
-        "__REPLAY_JS__": (HERE / "replay.js").read_text(encoding="utf-8"),
-        "__PICKUP_REPORT_JSON__": embedded,
-    }
-    for token, value in assets.items():
-        if template.count(token) != 1:
-            raise ValueError(f"Expected one {token} placeholder in the replay template.")
-        template = template.replace(token, value)
-    output = HERE / "Pickup_Operations.html"
-    output.write_bytes(template.encode("utf-8"))
-    print(f"{output.name}: {len(report['cases'])} cases and {sum(len(c['turns']) for c in report['cases'])} turns.")
+def build_stories():
+    recording = json.loads((HERE / "model_replies.json").read_text(encoding="utf-8"))
+    model = recording["model"]
+    initial, change = recording["examples"]
+    samples = {item["email"]: item["response"] for item in (initial, change)}
+
+    model_calls = Counter()
+
+    def classify(email):
+        if email not in samples:
+            return read_intent(email)
+        counts = Counter()
+        intent = classify_reply(email, model, lambda _: json.dumps(samples[email]), outcomes=counts)
+        if counts != {"classified": 1}:
+            raise ValueError("The recorded example no longer takes the model path.")
+        model_calls[email] += 1
+        return intent
+
+    stories = {}
+    for key, case, title, message in (
+        ("recovery", "P101", "The box is still by the door", initial["email"]),
+        ("carrier-alert", "P118", "The carrier reports a miss", None),
+    ):
+        baseline = run_case(case, text=message) if message else None
+        model_calls.clear()
+        first = run_case(case, text=message, classify=classify)
+        if message and not model_calls[message]:
+            raise ValueError("The featured email must go through the recorded model.")
+        if first["state"] != "OFFERED" or (baseline and baseline["state"] != "NEEDS_CLARIFICATION"):
+            raise ValueError("The opening email no longer follows the expected recovery path.")
+        node = recovery_node(first["turns"][0], samples, model)
+        if baseline:
+            next(e for e in node["events"] if e["actor"] == "Model")["without"] = baseline["turns"][0]["message"]
+        nodes = {"start": node}
+        slots = next(call["result"] for call in first["turns"][0]["tool_calls"] if call["tool"] == "carrier.available_slots")
+        for code, window in slots.items():
+            day = day_name[list(day_abbr).index(window.split()[0])]
+            result = run_case(case, text=message, reply=day + " works for me", classify=classify)
+            if (result["bookings_created"] != 1 or result["confirmation_notices_delivered"] != 1
+                    or window not in result["turns"][-1]["message"]):
+                raise ValueError("Expected one confirmed pickup.")
+            nodes[code] = recovery_node(result["turns"][-1], samples, model)
+            node["choices"].append([day + " works", code])
+        model_calls.clear()
+        paused = run_case(case, text=message, reply=change["email"], classify=classify)
+        if not model_calls[change["email"]]:
+            raise ValueError("The address correction must go through the recorded model.")
+        if paused["state"] != "HUMAN_REVIEW" or paused["bookings_created"]:
+            raise ValueError("Address confirmation must precede booking.")
+        nodes["address"] = recovery_node(paused["turns"][-1], samples, model)
+        node["choices"].append(["Report an old address", "address"])
+        node["prompt"] = "Choose the shopper’s reply"
+        stories[key] = {"title": title, "group": "After a missed pickup", "nodes": nodes}
+
+    for key, case, title in (("carrier-silent", "P102", "The driver hasn’t arrived"),
+                             ("booking-timeout", "P107", "A booking reply goes missing")):
+        turns = run_case(case, scripted=True)["turns"]
+        events = []
+        for turn in turns:
+            events.extend(recovery_node(turn, {}, model)["events"])
+        stories[key] = {"title": title, "group": "After a missed pickup", "nodes": {"start": branches(events)}}
+
+    readings = json.loads((AGENT / "visit_model_examples.json").read_text(encoding="utf-8"))
+    for name, story in first_visits().items():
+        nodes = {key: visit_node(node, readings) for key, node in story["nodes"].items()}
+        stories["before-visit/" + name] = {"title": story["title"], "group": "Before a pickup", "nodes": nodes}
+    return stories
 
 
 if __name__ == "__main__":
-    build()
+    stories = build_stories()
+    template = (HERE / "view_template.html").read_text(encoding="utf-8")
+    for token, content in {
+        "__REPLAY_CSS__": (HERE / "replay.css").read_text(encoding="utf-8"),
+        "__REPLAY_JS__": (HERE / "replay.js").read_text(encoding="utf-8"),
+        "__PICKUP_REPORT_JSON__": json.dumps(stories, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c"),
+    }.items():
+        if template.count(token) != 1:
+            raise ValueError(f"Expected one {token} in the template.")
+        template = template.replace(token, content)
+    (HERE / "Pickup_Operations.html").write_bytes(template.encode("utf-8"))
+    print(f"Built {len(stories)} stories.")

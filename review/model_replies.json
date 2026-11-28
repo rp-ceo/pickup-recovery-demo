@@ -1,0 +1,17 @@
+{
+  "model": "qwen2.5:1.5b",
+  "examples": [
+    {
+      "email": "The box is still by my door. I kept the whole afternoon free for nothing.",
+      "response": {
+        "intent": "pickup"
+      }
+    },
+    {
+      "email": "The buzzer on file points to where I used to live.",
+      "response": {
+        "intent": "address_change"
+      }
+    }
+  ]
+}
