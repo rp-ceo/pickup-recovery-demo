@@ -320,13 +320,14 @@ function schedule(immediate=false) {
       index++;
       render();
       schedule();
-    }, inConversation(next) ? 750 : 620);
+    }, inConversation(next) ? 900 : 750);
   };
   if (immediate) reveal();
   else {
     const last = current.steps[index];
     const choice = current.id === 'P101' && last.kind === 'agent' && last.turn === 0;
-    timer = setTimeout(reveal, choice ? 3300 : inConversation(last) ? 1450 : 850);
+    const readingTime = inConversation(last) ? Math.min(3400, 1750 + last.text.length * 8) : 1150;
+    timer = setTimeout(reveal, choice ? 4600 : readingTime);
   }
 }
 function chooseSlot(code) {
@@ -426,6 +427,10 @@ document.addEventListener('visibilitychange',() => {
 function showMode(mode) {
   setPlaying(false);
   const before = mode === 'before-visit';
+  get('intro-copy').textContent = before
+    ? 'A driver is due to collect a return from home. See what the agent can fix before the driver arrives.'
+    : 'A shopper is waiting for a driver to collect a return from home. Press Play to follow the shopper, the agent and the carrier.';
+  get('browse').hidden = before;
   get('before-visit').hidden = !before;
   get('recovery').hidden = before;
   get('before-link').setAttribute('aria-current', before ? 'page' : 'false');
@@ -446,35 +451,51 @@ for (const link of document.querySelectorAll('a[href="#before-visit"],a[href="#r
   });
 }
 window.addEventListener('hashchange', readLocation);
-for (const [key, record] of Object.entries(report.readiness)) {
-  get('visit-example').append(new Option(record.label, key));
+const visitStories = {
+  entrance: 'The driver has the street address, but the building has two entrances. There is still time to add directions.',
+  route: 'The carrier says the driver is running late. It hasn’t said whether the driver can still reach the shopper today.',
+  complete: 'The shop already has the street address and the building entrance. The driver is due as planned.',
+  missed: 'The carrier has checked the visit and confirmed that the driver never collected the parcel.'
+};
+const visitReplies = {
+  updated: 'The shopper added “Entrance B” to the pickup instructions before the driver left.',
+  disputed: 'The shopper says it is a house with one door. The shop’s request for an entrance may be a mistake.',
+  pending: 'The shopper has already received the question about the entrance and has not replied yet.',
+  left: 'The driver left before the shopper answered. It is unclear whether new instructions can still reach the driver.'
+};
+const visitOwners = {
+  ask: 'Pickup agent → Shopper', carrier_ops: 'Support → Carrier', verify_address: 'Support → Shop',
+  wait: 'Pickup agent', await_detail: 'Pickup agent', recover: 'Pickup agent → Carrier'
+};
+for (const key of Object.keys(visitStories)) {
+  get('visit-example').append(new Option(report.readiness[key].label, key));
 }
 function renderVisit(event) {
-  const record = report.readiness[get('visit-example').value];
+  const key = get('visit-example').value;
+  const record = report.readiness[key];
   const decision = event ? record.followup[event] : record.decision;
-  get('visit-stage').textContent = event === 'left' ? 'Driver dispatched' : record.stage;
-  get('visit-address').textContent = event === 'updated' ? record.updated_address : record.address;
-  if (event === 'disputed') get('visit-address').textContent = 'Flag disputed by shopper';
-  get('visit-owner').textContent = decision.action === 'ask' ? 'Message to the shopper' : 'Next action';
+  get('visit-story').textContent = event ? visitReplies[event] : visitStories[key];
+  get('visit-owner').textContent = visitOwners[decision.action];
   get('visit-action').textContent = decision.title;
   get('visit-note').textContent = decision.note;
-  get('visit-inspect').onclick = () => inspect(decision.title, 'First-visit check', [
-    ['Carrier record',get('visit-stage').textContent],
-    ['Address evidence',get('visit-address').textContent],
-    ['Decision',decision.note],
-    ['What happens next',decision.action === 'ask' || decision.action === 'await_detail'
-      ? 'Wait for the shopper to confirm the missing access detail.'
-      : 'Follow the visit in the carrier record. Only a collection scan confirms that the parcel was collected.']
-  ]);
+  get('visit-inspect').onclick = () => {
+    const fields = [['Carrier update', event === 'left' ? 'The driver has left.' : record.stage]];
+    if (key === 'entrance' || key === 'complete') {
+      const detail = event === 'disputed' ? 'The shopper says an entrance number does not apply.' : record.address;
+      fields.push(['Pickup instructions', event === 'updated' ? record.updated_address : detail]);
+    }
+    fields.push(['What this means for the shopper', decision.note]);
+    inspect(decision.title, visitOwners[decision.action], fields);
+  };
   const open = decision.action === 'ask' || decision.action === 'await_detail';
   get('visit-update').hidden = !open;
-  get('visit-dispute').hidden = !open;
-  get('visit-depart').hidden = !open;
-  get('visit-recheck').hidden = !open;
+  get('visit-alternatives').hidden = !open;
+  get('visit-alternatives').open = false;
+  get('visit-recheck').hidden = event === 'pending';
   get('visit-reset').hidden = !event;
   get('visit-recovery').hidden = decision.action !== 'recover';
   get('visit-choices').hidden = !open && !event && decision.action !== 'recover';
-  if (event && !open) get('visit-reset').focus();
+  if (event) get(open ? 'visit-update' : 'visit-reset').focus({preventScroll:true});
 }
 get('visit-example').addEventListener('change', () => renderVisit());
 get('visit-update').addEventListener('click', () => renderVisit('updated'));

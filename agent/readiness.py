@@ -21,43 +21,43 @@ def check_visit(visit):
     if visit.stage == "collected":
         return Decision("close", "Collection recorded", "The carrier supplied a collection scan. No further pickup is due.")
     if visit.stage == "route_exception":
-        return Decision("carrier_ops", "Send the route exception to Carrier Operations",
-                        "Check the affected route with the depot and give the shopper a time for an update.")
+        return Decision("carrier_ops", "Ask if the driver can still come today",
+                        "Support contacts the carrier and tells the shopper when to expect an update. A new arrival time needs confirmation from the carrier.")
     if visit.stage == "confirmed_miss":
-        return Decision("recover", "Start missed-pickup recovery",
-                        "The first visit has already failed. Check the return and merchant terms before offering new times.")
+        return Decision("recover", "Look for another pickup time",
+                        "The agent checks which replacement times the shop covers before offering them to the shopper.")
     if visit.stage == "dispatched":
         if visit.required_detail and not visit.detail_on_file:
-            return Decision("carrier_ops", "Ask the depot if the driver can use an update",
-                            "The van has left. Support needs carrier confirmation before promising a change.")
+            return Decision("carrier_ops", "Check whether the driver can use new directions",
+                            "Support asks the carrier if it can still pass the entrance details to the driver for this visit.")
         return Decision("wait", "Keep the scheduled visit", "The driver has left. Wait for a carrier update.")
     if visit.stage != "scheduled":
         return Decision("check_status", "Verify the carrier status",
                         "Support checks the unfamiliar status before changing the visit or messaging the shopper.")
     if not visit.required_detail or visit.detail_on_file:
-        return Decision("wait", "Keep the scheduled visit", "No detail is outstanding. The shopper gets no extra message.")
+        return Decision("wait", "Keep the original pickup time", "The pickup instructions are complete. The shopper can keep the parcel ready for the original time.")
     if visit.detail_disputed:
-        return Decision("verify_address", "Have Support check the address flag",
-                        "The shopper says this detail does not apply. Verify the requirement and keep the scheduled visit.")
+        return Decision("verify_address", "Check which directions the driver needs",
+                        "Support checks the address with the shop. The original pickup stays scheduled.")
     if visit.request_sent:
-        return Decision("await_detail", "Wait for the requested detail",
-                        "One request is already open for this return. Keep the existing visit and wait for a reply.")
-    return Decision("ask", "Ask for the missing detail",
-                    f"Could you confirm {visit.required_detail} in the return portal, or tell us if it does not apply?")
+        return Decision("await_detail", "Give the shopper time to reply",
+                        "The agent has already asked once. The pickup stays scheduled while it waits.")
+    return Decision("ask", "Ask the shopper for directions",
+                    f"“We're coming to collect your return. Could you add {visit.required_detail} to your pickup instructions?”")
 
 
 STAGES = {
-    "scheduled": "Scheduled · before dispatch", "dispatched": "Driver dispatched",
-    "route_exception": "Depot reported a route disruption", "confirmed_miss": "Carrier confirmed a missed visit",
+    "scheduled": "Pickup booked. The driver has not left yet.", "dispatched": "The driver has left.",
+    "route_exception": "The carrier reports a delay on the driver's route.", "confirmed_miss": "The carrier confirms the driver missed the visit.",
     "collected": "Collection scan received",
 }
 SCENARIOS = {
-    "entrance": ("Building entrance missing", Visit("scheduled", "the building entrance")),
-    "complete": ("Address already complete", Visit("scheduled", "the building entrance", True)),
+    "entrance": ("The driver needs the right entrance", Visit("scheduled", "the building entrance")),
+    "complete": ("The address is complete", Visit("scheduled", "the building entrance", True)),
     "house": ("No apartment detail required", Visit("scheduled")),
     "dispatched": ("Driver has already left", Visit("dispatched", "the building entrance")),
-    "route": ("Carrier route disrupted", Visit("route_exception")),
-    "missed": ("First visit missed", Visit("confirmed_miss")),
+    "route": ("The driver's route is delayed", Visit("route_exception")),
+    "missed": ("The driver missed the visit", Visit("confirmed_miss")),
     "scan": ("Parcel already collected", Visit("collected")),
 }
 
@@ -72,7 +72,7 @@ def example(name):
     result = {"label": label, "stage": STAGES[visit.stage], "address": address, "decision": asdict(decision)}
     if decision.action == "ask":
         requested = replace(visit, request_sent=True)
-        result["updated_address"] = "Supplied by shopper · " + visit.required_detail
+        result["updated_address"] = "Supplied by shopper · Entrance B"
         result["followup"] = {
             "pending": asdict(check_visit(requested)),
             "updated": asdict(check_visit(replace(requested, detail_on_file=True))),

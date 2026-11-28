@@ -38,42 +38,43 @@
   <main>
     <div class="intro">
       <h1>Missed return <em>pickups</em></h1>
-      <p>Follow the shopper’s conversation. Open an agent action to see what it checked.</p>
+      <p id="intro-copy">A shopper is waiting for a driver to collect a return from home. Follow what happens to the parcel.</p>
     </div>
     <nav class="view-switch" aria-label="Pickup workflow">
       <a href="#recovery" id="recovery-link">After a missed pickup</a>
-      <a href="#before-visit" id="before-link">Before the visit</a>
+      <a href="#before-visit" id="before-link">Prevent a missed pickup</a>
     </nav>
-    <section class="window" id="before-visit" aria-labelledby="visit-title">
+    <section class="window" id="before-visit" aria-labelledby="visit-title" hidden>
       <header class="window-head">
         <div class="window-identity"><span class="case-mark"><svg class="icon" aria-hidden="true"><use href="#i-truck"/></svg></span>
-          <div><p class="case-type">Simulated pickup</p><h2 id="visit-title">First-visit check</h2></div>
+          <div><p class="case-type">Simulated home pickup</p><h2 id="visit-title">Can the driver collect the parcel today?</h2></div>
         </div>
       </header>
       <div class="readiness-body">
         <div class="visit-input">
-          <label for="visit-example">Pickup situation</label>
+          <label for="visit-example">What happened?</label>
           <select id="visit-example"></select>
-          <dl class="visit-evidence"><dt>Carrier status</dt><dd id="visit-stage"></dd><dt>Merchant address check</dt><dd id="visit-address"></dd></dl>
+          <p class="visit-story" id="visit-story"></p>
         </div>
         <div class="visit-result" aria-live="polite" aria-atomic="true">
           <p class="case-type" id="visit-owner"></p>
           <h3 id="visit-action"></h3>
           <p id="visit-note"></p>
-          <button id="visit-inspect" class="inspect-link" type="button" aria-haspopup="dialog">Inspect action ↗</button>
+          <button id="visit-inspect" class="inspect-link" type="button" aria-haspopup="dialog">Why this action? ↗</button>
         </div>
       </div>
       <div class="visit-choices" id="visit-choices">
-        <button id="visit-update" type="button">Shopper supplies the detail</button>
-        <button id="visit-dispute" type="button">Detail doesn't apply</button>
-        <button id="visit-depart" type="button">Driver leaves first</button>
-        <button id="visit-recheck" type="button">Recheck the same record</button>
-        <button id="visit-reset" type="button" hidden>Reset example</button>
-        <a href="#recovery" id="visit-recovery" hidden>Open recovery replay →</a>
+        <button id="visit-update" type="button">Reply “Entrance B”</button>
+        <details id="visit-alternatives"><summary>Try another outcome</summary>
+          <button id="visit-dispute" type="button">“My house has one door”</button>
+          <button id="visit-depart" type="button">The driver leaves first</button>
+          <button id="visit-recheck" type="button">The shopper hasn’t replied</button>
+        </details>
+        <button id="visit-reset" type="button" hidden>Start again</button>
+        <a href="#recovery" id="visit-recovery" hidden>See how the agent rebooks →</a>
       </div>
-      <p class="visit-limit">Only a carrier collection scan confirms that the parcel was picked up.</p>
     </section>
-    <div id="recovery" hidden>
+    <div id="recovery">
     <section class="window" id="conversation" aria-labelledby="case-title">
       <header class="window-head">
         <div class="window-identity">
