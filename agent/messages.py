@@ -209,6 +209,10 @@ MESSAGES = {
         "Soporte comprobará el número de visitas con el transportista y "
         "te escribirá por aquí.",
     ),
+    "Disputed visit": (
+        "Support will check the driver's account against what you reported before arranging another pickup.",
+        "Soporte contrastará tu versión con la del transportista antes de programar otra recogida.",
+    ),
     "Shopper marked unavailable": (
         "The carrier marked you as unavailable. Support will check the visit details with the carrier.",
         "El transportista indica que no estabas disponible. Soporte revisará contigo y con el "

@@ -244,6 +244,7 @@ footer>span{flex:none}
   const readings = {
     pickup:'A collection may have been missed.', address_change:'The pickup address may have changed.',
     already_collected:'The parcel may already have left the shopper.', slot_choice:'The shopper is discussing an offered time.',
+    visit_dispute:'The shopper disputes the driver’s account of the visit.',
     time_question:'The shopper is asking about pickup times.', repeat_miss:'The shopper reports repeated missed visits.',
     courier_en_route:'The shopper says the courier is still coming.', money:'There may be a fee or compensation question.',
     withdraw_return:'The shopper may no longer want to return the item.', parcel_unavailable:'The parcel may be unavailable.',
@@ -376,7 +377,7 @@ footer>span{flex:none}
   }
   function start() {
     if (!worker) {
-      try { worker = new Worker(new URL('live/worker.js?v=dc3b8ad01b1e', document.baseURI)); }
+      try { worker = new Worker(new URL('live/worker.js?v=aa1b7e524974', document.baseURI)); }
       catch { failed(); return; }
       worker.onerror = failed;
       worker.onmessage = ({data}) => {

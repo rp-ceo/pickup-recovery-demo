@@ -402,7 +402,7 @@ def check_request(case, tools, message, intent):
                        "Look up the refund timeline for this return and update the shopper.",
                        "Returns Support")
     pickup_intents = {"complaint", "pickup", "money", "courier_en_route", "repeat_miss", "address_change",
-                      "already_collected", "partial_collection", "visit_update"}
+                      "already_collected", "partial_collection", "visit_update", "visit_dispute"}
     needs_clarification = intent not in pickup_intents
     if needs_clarification and (case.state == State.NEEDS_CLARIFICATION or (case.state == State.OPEN and message)):
         if case.state != State.NEEDS_CLARIFICATION or case.waiting_since is None:
@@ -422,6 +422,12 @@ def check_exceptions(case, tools, message, intent, record):
         case.support_reviewing_visit = True
         return handoff(case, tools, "Shopper reports collection",
                        "Check the collection scan and update the return record before arranging another pickup.")
+    if intent == "visit_dispute":
+        if record["status"] == "customer_unavailable":
+            return check_visit(case, tools, record)
+        case.support_reviewing_visit = True
+        return handoff(case, tools, "Disputed visit",
+                       "Compare the shopper's account with the carrier's attempt record before offering another visit.")
     if intent == "visit_update":
         case.support_reviewing_visit = True
         return handoff(case, tools, "New pickup details",

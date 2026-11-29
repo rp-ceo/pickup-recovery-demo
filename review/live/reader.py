@@ -40,6 +40,12 @@ EXAMPLES = {
         "Which collection window starts earlier?",
         "Could you show me the available times?",
     ),
+    "visit_dispute": (
+        "According to the courier I wasn't there, but I was working at home.",
+        "The courier says I missed them. I didn't hear anyone at my door.",
+        "The tracking page says nobody was home. I was waiting inside.",
+        "My doorbell never rang but the driver marked the visit as attempted.",
+    ),
     "repeat_miss": (
         "This is the second time nobody has come.",
         "Both collections were missed.",
