@@ -103,6 +103,7 @@ def plain(message):
 
 
 def preference(text):
+    text = re.sub(r" (?:please )?(?:book|confirm) (?:it|that(?: slot| window)?)(?: please)?$", "", text)
     text = COURTESY.sub("", text)
     text = re.sub(rf"^(?:please )?{BOOK_ES}(?: para)? ", "", text)
     text = re.sub(rf" (?:please )?{BOOK_ES}(?: please)?$", "", text)
@@ -220,6 +221,14 @@ def read_choice(case, message):
     body = re.sub(r"(?im)^\s*p\.?s[.:]\s*", "", message)
     clauses = [plain(part) for part in re.split(r"[.!;\n]+", body) if part.strip()]
     starts = case.offered_starts
+    ordinal_price = re.fullmatch(
+        r"(?:only |solo )?(?:the |la |el )?(first|second|primera?|segunda?)(?: one| option| window| opcion| franja)? "
+        r"(?:only |solo )?(?:if (?:it(?:'s| is) free|there(?:'s| is) no (?:charge|fee))|si es gratis|si no (?:me )?cobran)", text)
+    if ordinal_price:
+        index = 0 if ordinal_price[1] in {"first", "primer", "primera"} else 1
+        keys = list(case.offered)
+        if index < len(keys):
+            return Reply(True, answer="conditional_cost", windows=(keys[index],))
     price = FEE_CONDITION.fullmatch(text)
     if price:
         windows = tuple(k for k, start in starts.items() if start.strftime("%a").lower() == price[1][:3]

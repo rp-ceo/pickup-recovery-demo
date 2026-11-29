@@ -699,6 +699,9 @@ def decide(case, tools, message, selected_slot, offer_number, replay, classify):
     intent = ("unknown" if language else reader(message)) if message else None
     if intent == "unknown" and disputes_absence(message):
         intent = "visit_dispute"
+    if intent == "home_pickup":
+        intent = "pickup"
+        choice = Reply(True, answer="home_pickup")
     if intent == "pickup_price" and choice.answer != "conditional_cost":
         choice = Reply(True, answer="cost")
     if intent in {"withdraw_return", "parcel_unavailable"}:

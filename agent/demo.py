@@ -139,6 +139,7 @@ def run_case(case_id, text=None, slot=None, advance_minutes=0, *, scripted=False
                if case.resolved_at is not None else None)
     contacts = sum(turn["shopper_help_contact"] for turn in turns)
     handed_off = tools.was_handed_off(case_id)
+    recovered = not handed_off and last["state"] == "RESOLVED" and elapsed is not None and elapsed < 1440
     return {"id": case_id, "label": record["label"], "group": record["group"], "turns": turns, "state": last["state"],
             "owner": last["owner"], "next_step": last["next_step"],
             "origin": case.origin, "carrier_callback_receipts": tools.callback_receipts,
@@ -160,7 +161,7 @@ def run_case(case_id, text=None, slot=None, advance_minutes=0, *, scripted=False
                                             if case.collection_scan_observed_at else None),
             "collected_at": case.collected_at.isoformat() if case.collected_at else None,
             "simulation_minutes_to_resolution": elapsed,
-            "autonomous_under_24h": not handed_off and last["state"] == "RESOLVED" and elapsed is not None and elapsed < 1440,
+            "autonomous_under_24h": recovered, "inbound_resolved_under_24h": contacts > 0 and recovered,
             "bookings_created": len(tools.bookings), "confirmation_notices_delivered": len(tools.notices)}
 
 

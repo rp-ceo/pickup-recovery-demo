@@ -37,6 +37,9 @@ class LiveInbox:
         def classify(text):
             nonlocal method, used_model
             explicit = read_intent(text)
+            if suggested in {"repeat_miss", "return_mismatch", "partial_collection"} and explicit != suggested:
+                method = "The message did not establish a repeat miss or identify a different parcel."
+                return explicit
             possible_conflict = explicit in VISIT_QUESTIONS and has_conflicting_report(text, suggested, self.reader)
             if explicit != "unknown" and not possible_conflict:
                 method = "The message matched an existing pickup rule."
@@ -98,9 +101,14 @@ class LiveInbox:
                 "scan": self.case.collection_scan_observed_at is not None}
 
 
-def start_inbox():
+class RulesOnly:
+    def read(self, text):
+        return "unknown"
+
+
+def start_inbox(rules_only=False):
     global model
-    model = Reader()
+    model = RulesOnly() if rules_only else Reader()
 
 
 def new_case(setup):

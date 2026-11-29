@@ -114,6 +114,8 @@ const liveInbox = (() => {
     if (d.reason === 'Arrival text' || d.reason === 'Arrival contact') return d.review;
     if (d.offer && Object.keys(d.offer).length && d.calls.some(c=>c.tool === 'support.close_parcel_review'))
       return 'The remaining label matches this return. The agent has issued a fresh offer for that parcel.';
+    if (d.answer === 'home_pickup') return 'The shopper declined postal return. The home collection offer stays open.';
+    if (d.answer === 'conditional_cost' && paid) return 'The merchant covers this window. The agent waits for the shopper to confirm it.';
     if (d.answer === 'cost' && paid) return 'The agent checked the merchant agreement and confirmed the shopper owes nothing for this pickup.';
     if (d.state === 'OFFERED' && !d.had_offer) {
       if (d.used_model && d.reading === 'pickup') recognisedMiss = true;
@@ -282,6 +284,7 @@ const liveInbox = (() => {
         if (data.session !== session) return;
         clearTimeout(timeout);
         if (data.type === 'error') {fail();return;}
+        get('mode').hidden = !data.rulesOnly;
         if (data.type === 'start' && (setup === 'first' || setup === 'dispute')) {
           request('email',opening); return;
         }

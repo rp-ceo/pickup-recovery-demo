@@ -31,6 +31,18 @@ COLLECTION_REPORT = re.compile(r"\b(?:(?:he|she|they|driver|courier) (?:took|col
                                r"(?:was|got|has been) (?:collected|picked up)|recogi(?:o|eron)|se llev(?:o|aron))\b")
 REMAINDER = re.compile(r"\b(?:is still (?:here|with me)|one (?:was |got )?left|the (?:last|remaining) one|"
                        r"(?:aqui |me )?queda (?:el|la|uno|una)|sigue (?:aqui|conmigo))\b")
+TRANSFERRED_ITEM = re.compile(
+    r"\b(?:(?:has|have|had) (?:already )?(?:gone back|been (?:sent back|returned|collected))|"
+    r"went back(?: already)?|(?:i|we) (?:already )?(?:sent|shipped|posted) [^,.;!?]{1,48}? back|"
+    r"(?:was|were) (?:already )?(?:sent back|returned|collected)|(?:i|we) (?:already )?(?:sent back|returned)|"
+    r"(?:ya )?(?:le )?(?:entregue|di) [^.,;!?]{1,48}? al (?:mensajero|repartidor)|"
+    r"(?:ya )?(?:he |hemos )(?:devuelto|enviado)|ya (?:devolvi|devolvimos|mande|enviamos)|"
+    r"(?:ya )?(?:se (?:devolvio|devolvieron)|fue(?:ron)? devuelt[oa]s?))\b")
+REMAINING_ITEM = re.compile(
+    r"\b(?:pick ?up|collect|take back|recoger|recoj\w+|retir\w+) (?:just |only |solo |solamente )|"
+    r"\b(?:just|only|solo|solamente) .{1,55}?\b(?:needs?|queda|falta|recoger|recojan?|recogida|to (?:collect|pick up))\b|"
+    r"\b(?:solo (?:queda|falta)|(?:the )?remaining (?:item|parcel|package))\b|"
+    r"\b(?:still needs? (?:collecting|picking up)|still (?:needs?|awaits?) collection|queda por recoger)\b")
 REFERENCE = re.compile(r"\b(?=[a-z0-9-]*\d)(?:[a-z]{1,8}-?\d[a-z0-9-]*|\d{3,20})\b", re.I)
 LINKED_RETURN = re.compile(r"\b(?:return|pickup|devolucion|recogida)\s*(?:(?:id|number|no\.?|numero|ref(?:erence)?)\s*)?[#:]?\s*(p\d{3,})\b")
 LABEL_REPLY = re.compile(
@@ -57,6 +69,8 @@ def parcel_issue(text, case_id=None):
         return "return_mismatch"
     if WRONG_RETURN.search(text) or (LINKED_ITEM.search(text) and INTENDED_ITEM.search(text)):
         return "return_mismatch"
+    if TRANSFERRED_ITEM.search(text) and REMAINING_ITEM.search(text):
+        return "partial_collection"
     details = parcel_details(text)
     if (len(details) == 2 or (MULTIPLE.search(text) and (details.get("collected") or ONE_TAKEN.search(text)))
             or (COLLECTION_REPORT.search(text) and REMAINDER.search(text))):

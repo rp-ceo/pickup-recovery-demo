@@ -6,19 +6,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parents[1] / "agent"), str(HERE.parent / "live")]
 
-from inbox import LiveInbox
+from inbox import LiveInbox, RulesOnly
 from pickup import handle
 from reader import Reader
 from visit import BeforeVisit
-
-
-class RulesOnly:
-    def read(self, message):
-        return "unknown"
-
-
-STATES = {"hold": {"HUMAN_REVIEW", "CHECK_POSSESSION", "RETURN_WITHDRAWN"},
-          "book": {"RESOLVED"}, "offer": {"OFFERED"}, "note": {"CONFIRM_UNIT"}}
 
 
 def evaluate(reader, tickets):
@@ -28,11 +19,17 @@ def evaluate(reader, tickets):
         case = BeforeVisit(reader) if setup == "before" else LiveInbox(reader, setup)
         answer = case.respond(ticket["email"])
         state = answer["state"]
-        correct = state in STATES[expected]
+        calls = {call["tool"] for call in answer["calls"]}
+        correct = (state == expected and (answer.get("reason") or "") == ticket["reason"]
+                   and (not ticket["tool"] or ticket["tool"] in calls))
+        if expected == "OFFERED":
+            correct = correct and bool(answer["offer"]) and answer["bookings"] == 0
+        if expected == "RESOLVED":
+            correct = correct and answer["bookings"] == 1 and answer["impact"]["notified"]
         counts["correct"] += correct
         counts["extra handoffs"] += not correct and state in {"REVIEW", "HUMAN_REVIEW"}
         counts["extra questions"] += not correct and state in {"NEEDS_CLARIFICATION", "ASK_UNIT"}
-        if expected == "hold" and setup == "offered":
+        if expected in {"HUMAN_REVIEW", "CHECK_POSSESSION", "RETURN_WITHDRAWN"} and setup == "offered":
             for channel in ("button", "email"):
                 fresh = LiveInbox(reader, setup)
                 number = fresh.case.offer_number
@@ -52,4 +49,7 @@ if __name__ == "__main__":
         tickets = list(csv.DictReader(source))
     for name, reader in (("Rules only", RulesOnly()), ("Rules and model", Reader())):
         print(f"{name} ({len(tickets)} cases)")
-        print(evaluate(reader, tickets))
+        result = evaluate(reader, tickets)
+        print(result)
+        if result.get("unsafe bookings") or (name == "Rules and model" and result["correct"] != len(tickets)):
+            raise SystemExit(1)

@@ -1,6 +1,7 @@
 const runtimeURL = 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/';
 const policyFiles = ['carrier.py','choices.py','email_reply.py','fixtures.json','intent.py','messages.py','parcel_identity.py','pickup.py','readiness.py','service_questions.py','states.py'];
 let runtime;
+let rulesOnly = false;
 
 async function load() {
   importScripts(runtimeURL + 'pyodide.js');
@@ -16,9 +17,16 @@ async function load() {
   await Promise.all([
     python.loadPackage('tzdata'),
     ...policyFiles.map(name => install('../../agent/' + name, name)),
-    ...['inbox.py','reader.py','visit.py','model/vocab.txt','model/vectors.bin'].map(name => install(name,name)),
+    ...['inbox.py','reader.py','visit.py'].map(name => install(name,name)),
   ]);
-  python.runPython("import sys; sys.path.insert(0, '/pickup'); from inbox import start_inbox, new_case, send_email; start_inbox()");
+  python.runPython("import sys; sys.path.insert(0, '/pickup'); from inbox import start_inbox, new_case, send_email");
+  try {
+    await Promise.all(['model/vocab.txt','model/vectors.bin'].map(name => install(name,name)));
+    python.runPython("start_inbox()");
+  } catch {
+    python.runPython("start_inbox(rules_only=True)");
+    rulesOnly = true;
+  }
   return python;
 }
 
@@ -32,7 +40,7 @@ self.onmessage = ({data}) => {
       const fn = python.globals.get(name);
       try {
         const result = JSON.parse(fn(data.value));
-        postMessage({type:data.type, session:data.session, result});
+        postMessage({type:data.type, session:data.session, rulesOnly, result});
       } finally {
         fn.destroy();
       }

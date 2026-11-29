@@ -1,4 +1,6 @@
 {
+  "as_of": "2026-12-03T08:00:00+01:00",
+  "first_visit_misses": [],
   "scheduled": [
     {"return_id": "R1", "group": "example", "start": "2026-11-25T08:00:00+01:00", "end": "2026-11-25T12:00:00+01:00", "visits_complete": true},
     {"return_id": "R2", "group": "example", "start": "2026-11-25T08:00:00+01:00", "end": "2026-11-25T12:00:00+01:00", "visits_complete": false}

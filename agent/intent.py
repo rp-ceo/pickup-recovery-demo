@@ -272,7 +272,10 @@ SPANISH_INTENTS = (
     ("cancel", r"\b(?:cancelar|cancela|no quiero (?:otra|la) recogida|"
                r"no (?:quiero|necesito) (?:devolver(?:lo|la)?|que (?:lo |la )?recojan)|"
                r"me (?:lo|la) quedo|no hace falta que vengan)\b"),
-    ("address_change", r"\b(?:direccion|domicilio|otro lugar)\b"),
+    ("address_change", r"\b(?:otra direccion|otro (?:domicilio|lugar)|me (?:he mudado|mude)|"
+                       r"(?:cambiar|corregir|cambie|cambiado) (?:de |la |mi |el )?(?:direccion|domicilio)|"
+                       r"(?:direccion|domicilio) (?:ha cambiado|(?:es |esta )?(?:mal|distint[oa]|antigu[oa]|incorrect[oa]|equivocad[oa]))|"
+                       r"(?:direccion|domicilio) (?:nuev[oa]|de recogida es)|(?:nuev[oa]) (?:direccion|domicilio))\b"),
     ("repeat_miss", r"\b(?:dos veces|otra vez|segunda vez|tercera vez|dos dias (?:seguidos|consecutivos)|"
                     r"(?:ni )?ayer (?:ni|y) hoy|(?:ni )?hoy (?:ni|y) ayer|"
                     r"ninguna de las dos (?:citas|visitas|recogidas)|"
@@ -350,6 +353,10 @@ HELP_REQUEST = re.compile(
     r"(?:que (?:hago|hacemos|debo hacer|puedo hacer)(?: ahora)?|ayuda(?:me|nos)?|por favor))")
 MISSED_VISIT = re.compile(r"\b(?:pickup|collection|recogida) (?:didn't|did not|never) "
                           r"(?:happen|take place)|\b(?:no se (?:hizo|realizo)|no tuvo lugar) la recogida\b")
+DECLINE_POST = re.compile(
+    r"\b(?:i|we) (?:don't|do not|would rather not|no longer want to|don't want to|do not want to) "
+    r"(?:return|send|ship|mail|post)(?: (?:it|this|them|the [\w-]+))? (?:back )?(?:by|via|through) (?:the )?(?:post|mail|post office)\b|"
+    r"\b(?:no (?:quiero|queremos|voy a|vamos a)) (?:devolver|enviar|mandar)(?:lo|la|los|las)?(?: (?:esto|el paquete|la caja))? por correo(?:s)?\b")
 WITHDRAW_RETURN = re.compile(
     r"\b(?:(?:i|we) (?:won't|will not|am not|are not|no longer (?:plan|want) to|do not want to|don't want to) "
     r"(?:be )?return(?:ing)? (?:it|this|the \w+)|(?:ya no (?:voy|vamos) a|no voy a|ya no quiero) devolver(?:lo|la)|me lo quedo|"
@@ -491,6 +498,11 @@ def explicit_intent(text):
         return identity
     if PARCEL_LOSS.search(normalized):
         return "parcel_unavailable"
+    postal = DECLINE_POST.search(normalized)
+    if postal:
+        rest = normalized[:postal.start()] + normalized[postal.end():]
+        other = explicit_intent(rest) if rest.strip(" .?!¿¡") else None
+        return other if other not in {None, "pickup", "unknown", "visit_status"} else "home_pickup"
     if WITHDRAW_RETURN.search(normalized):
         return "withdraw_return"
     partial = PARTIAL_COLLECTION.search(normalized)

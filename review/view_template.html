@@ -46,7 +46,7 @@
       <a id="mode-after" href="#recovery">After a missed pickup</a>
       <a id="mode-before" href="#before-visit">Before the visit</a>
     </nav>
-    <a id="try-ticket" href="#ticket">Try your own ticket</a>
+    <a id="try-ticket" href="#ticket" title="Start with a new email and choose the carrier record">Try your own ticket</a>
     <label id="ticket-controls" hidden>Carrier record <select id="ticket-record">
       <option value="ticket-missed">Pickup missed</option>
       <option value="ticket-disputed">Driver marked shopper unavailable</option>
@@ -83,6 +83,7 @@
             <label for="live-input" class="sr-only">Reply as the shopper</label>
             <div id="live-choices"></div>
             <div class="composer"><textarea id="live-input" maxlength="1200" rows="1" placeholder="Write your own reply as the shopper…" required></textarea><button id="live-send" type="submit" disabled>Send</button></div>
+            <p id="live-mode" role="status" hidden>Rules only · The language model is unavailable. You can still try the case.</p>
             <p id="live-status" role="status">Opening the case…</p>
             <div id="live-failure" hidden><button id="live-retry" type="button">Retry</button> · <a id="live-recording" href="#recording">Watch the recorded case</a> <a id="live-online" href="https://rp-ceo.github.io/pickup-recovery-demo/review/Pickup_Operations.html" hidden>Open online ↗</a></div>
           </form>

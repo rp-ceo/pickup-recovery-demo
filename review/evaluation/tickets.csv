@@ -1,15 +1,15 @@
-case,language,expected,email
-offered,es,hold,"Mi vecina entregó el paquete al mensajero al mediodía. ¿Qué hago con el enlace?"
-offered,es,hold,"Hoy hemos dejado el bulto en la oficina de Correos del centro antes de comer."
-offered,es,hold,"El jueves estoy libre. Mi mujer ya lo ha llevado a Correos esta mañana."
-offered,es,hold,"Ahora mismo ya no tengo la caja para la recogida."
-offered,en,hold,"I dropped the package off at the post office on the school run this morning."
-offered,en,hold,"My partner placed our box in the parcel locker next to the station."
-offered,en,hold,"The courier took my return while I was on a work call earlier today."
-offered,en,hold,"Hang on, the shop clerk still has my box. Can I cancel the visit?"
-offered,en,book,"Thursday is fine for me, thanks!"
-offered,es,book,"Prefiero el miércoles, gracias."
-first,es,offer,"Esperé en casa. El mensajero no vino."
-before,en,note,"Flat 14D. Please buzz Seo on the intercom."
-first,en,offer,"I spent all day beside the front door waiting for someone to fetch this box. It never left the hallway."
-dispute,en,hold,"I spent all day beside the front door waiting for someone to fetch this box. It never left the hallway."
+case,language,expected,reason,tool,email
+offered,es,HUMAN_REVIEW,Shopper reports collection,support.handoff,Mi vecina entregó el paquete al mensajero al mediodía. ¿Qué hago con el enlace?
+offered,es,HUMAN_REVIEW,Shopper reports collection,support.handoff,Hoy hemos dejado el bulto en la oficina de Correos del centro antes de comer.
+offered,es,HUMAN_REVIEW,Shopper reports collection,support.handoff,El jueves estoy libre. Mi mujer ya lo ha llevado a Correos esta mañana.
+offered,es,CHECK_POSSESSION,,,Ahora mismo ya no tengo la caja para la recogida.
+offered,en,HUMAN_REVIEW,Shopper reports collection,support.handoff,I dropped the package off at the post office on the school run this morning.
+offered,en,HUMAN_REVIEW,Shopper reports collection,support.handoff,My partner placed our box in the parcel locker next to the station.
+offered,en,HUMAN_REVIEW,Shopper reports collection,support.handoff,The courier took my return while I was on a work call earlier today.
+offered,en,HUMAN_REVIEW,Offer withdrawn,support.handoff,"Hang on, the shop clerk still has my box. Can I cancel the visit?"
+offered,en,RESOLVED,,carrier.book_once,"Thursday is fine for me, thanks!"
+offered,es,RESOLVED,,carrier.book_once,"Prefiero el miércoles, gracias."
+first,es,OFFERED,,merchant.check_rebooking_permission,Esperé en casa. El mensajero no vino.
+before,en,CONFIRM_UNIT,,,Flat 14D. Please buzz Seo on the intercom.
+first,en,OFFERED,,merchant.check_rebooking_permission,I spent all day beside the front door waiting for someone to fetch this box. It never left the hallway.
+dispute,en,HUMAN_REVIEW,Shopper marked unavailable,support.handoff,I spent all day beside the front door waiting for someone to fetch this box. It never left the hallway.

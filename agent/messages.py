@@ -166,8 +166,8 @@ MESSAGES = {
         "Soporte comprobará lo que nos has contado antes de programar otra visita.",
     ),
     "Partial collection": (
-        "I’ve paused the pickup because one parcel was collected. What parcel number is on the label of the box you still have?",
-        "He pausado la recogida porque ya se llevaron parte del envío. ¿Qué número de paquete figura en la etiqueta de la caja que aún tienes?",
+        "I've paused the pickup to check which parcel still needs collecting. What parcel number is on the label of the box you still have?",
+        "He pausado la recogida para comprobar qué paquete queda por recoger. ¿Qué número de paquete figura en la etiqueta de la caja que aún tienes?",
     ),
     "Remaining label": (
         "I’ve noted which box is still with you ({remaining}). What parcel number is printed on its label?",
@@ -483,6 +483,9 @@ def answer_offer(case, choice):
     spanish = case.language == "es"
     labels = [window_label(case.offered[slot], case.language) for slot in choice.windows if slot in case.offered]
     options = " / ".join(labels)
+    if choice.answer == "home_pickup":
+        return ("Estas franjas son para recogida a domicilio. Puedes elegir una aquí." if spanish else
+                "These windows are for collection from your home. You can choose one here.")
     if choice.answer == "conflicting_choice":
         return ("Has elegido y descartado la misma franja. ¿Qué horario prefieres?" if spanish else
                 "You selected a window you also ruled out. Which window should I use?")
