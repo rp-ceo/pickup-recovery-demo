@@ -48,7 +48,7 @@ function inspect(ev) {
   by('inspection').showModal();
 }
 function threadEntry(ev, animate) {
-  const entry = node('li','entry'+(ev.actor === 'Agent' ? ' out' : '')+(animate ? ' arrive' : ''));
+  const entry = node('li','entry'+((ev.room === 'shopper' ? ev.actor.startsWith('Shopper') : ev.actor === 'Agent') ? ' out' : '')+(animate ? ' arrive' : ''));
   const label = ev.actor === 'Agent' ? (ev.room === 'shopper' ? 'Pickup agent → Shopper' : 'Pickup agent → Carrier')
     : ev.actor === 'Carrier' ? 'Carrier update' : ev.actor;
   const bubble = node('div','bubble',ev.text);
@@ -222,7 +222,10 @@ function choose(next) {
 }
 function openCase() {
   const route = location.hash.substring(1);
-  const live = ['', 'recovery', 'live', 'carrier-alert', 'dispute'].includes(route);
+  const live = ['', 'recovery', 'live', 'carrier-alert', 'dispute', 'before-visit'].includes(route);
+  const before = route.startsWith('before-visit');
+  by('mode-before').setAttribute('aria-current',before ? 'page' : 'false');
+  by('mode-after').setAttribute('aria-current',before ? 'false' : 'page');
   by('story-desk').hidden = live;
   by('live-desk').hidden = !live;
   by('history').hidden = by('about').hidden = live;
@@ -230,7 +233,7 @@ function openCase() {
   if (live) {
     stop(); key = route || 'recovery';
     by('announce').textContent = '';
-    liveInbox.open(route === 'carrier-alert' ? 'offered' : route === 'dispute' ? 'dispute' : 'first');
+    liveInbox.open(before ? 'before' : route === 'carrier-alert' ? 'offered' : route === 'dispute' ? 'dispute' : 'first');
     return;
   }
   key = Object.hasOwn(stories,route) ? route : route === 'before-visit' ? 'before-visit/entrance' : 'recovery';

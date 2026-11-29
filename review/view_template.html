@@ -38,9 +38,13 @@
   </header>
   <main>
     <div class="intro">
-      <div><h1>Missed return <em>pickups</em></h1><p>See how the agent handles a missed collection. You can reply as the shopper.</p></div>
+      <div><h1>Missed return <em>pickups</em></h1><p>Reply as the shopper. Follow the agent’s checks with the carrier.</p></div>
 
     </div>
+    <nav class="case-switch" aria-label="Pickup scenarios">
+      <a id="mode-after" href="#recovery">After a missed pickup</a>
+      <a id="mode-before" href="#before-visit">Before the visit</a>
+    </nav>
     <section hidden class="desk" id="story-desk" aria-labelledby="case-title">
       <header class="case-head"><div><p class="eyebrow" id="case-group"></p><h2 id="case-title"></h2></div><span class="sim">Simulated case</span></header>
       <section id="desk-lane" class="work" aria-label="Pickup agent’s desk">
@@ -62,34 +66,29 @@
       </div>
     </section>
     <section id="live-desk" class="desk" aria-labelledby="live-title">
-      <header class="case-head"><div><p class="eyebrow">Home collection</p><h2 id="live-title">The driver never arrived</h2></div><span class="sim">Simulated return</span></header>
-      <p id="live-snapshot" hidden></p>
+      <header class="case-head"><h2 id="live-title">The driver never arrived</h2><span class="sim">Simulated carrier</span></header>
       <div class="inbox-grid">
         <section class="conversation" aria-labelledby="conversation-title">
           <div class="conversation-head"><h3 id="conversation-title">Shopper conversation</h3><button id="live-reset" type="button">Restart case</button></div>
-          <ol id="live-thread" tabindex="0" aria-label="Shopper and agent messages"></ol>
+          <ol id="live-thread" tabindex="0" aria-live="polite" aria-label="Shopper and agent messages"></ol>
           <form id="live-form">
-            <label for="live-input">Reply as the shopper</label>
+            <label for="live-input" class="sr-only">Reply as the shopper</label>
             <div id="live-choices"></div>
-            <div class="composer"><textarea id="live-input" maxlength="1200" rows="2" placeholder="Write your own message…" required></textarea><button id="live-send" type="submit" disabled>Send</button></div>
+            <div class="composer"><textarea id="live-input" maxlength="1200" rows="1" placeholder="Reply as the shopper…" required></textarea><button id="live-send" type="submit" disabled>Send</button></div>
             <p id="live-status" role="status">Opening the case…</p>
-            <div id="live-failure" hidden><button id="live-retry" type="button">Retry live case</button> · <a href="#recording">Watch the recorded case</a> <a id="live-online" href="https://rp-ceo.github.io/pickup-recovery-demo/review/Pickup_Operations.html" hidden>Open live demo online ↗</a></div>
+            <div id="live-failure" hidden><button id="live-retry" type="button">Retry</button> · <a id="live-recording" href="#recording">Watch the recorded case</a> <a id="live-online" href="https://rp-ceo.github.io/pickup-recovery-demo/review/Pickup_Operations.html" hidden>Open online ↗</a></div>
           </form>
         </section>
-        <section id="live-answer" aria-live="polite" aria-labelledby="decision-title">
-          <p class="eyebrow">Agent’s decision</p><h3 id="decision-title">Reading the shopper’s email…</h3>
-          <div id="live-trace"></div>
+        <section class="dispatch" aria-labelledby="dispatch-title">
+          <div class="conversation-head"><h3 id="dispatch-title"><svg class="icon"><use href="#i-truck"/></svg> Carrier activity</h3></div>
+          <ol id="live-carrier" tabindex="0" aria-live="polite" aria-label="Carrier requests and results"></ol><p id="live-empty">Waiting for the first check.</p>
         </section>
       </div>
-      <div class="case-impact">
-        <div class="impact-line"><h3>Case outcome</h3><p id="live-impact">Awaiting a decision</p></div>
-        <details id="live-estimate"><summary>Estimate handling time and cost</summary>
-          <p>Assume one completed, unassisted rebooking replaces one staffed contact. Change the assumptions to match a merchant.</p>
-          <div class="rates"><label>Minutes per contact <input id="live-minutes" type="number" min="0" step="any" value="10"></label>
-          <label>Staff cost per hour (€) <input id="live-rate" type="number" min="0" step="any" value="24"></label></div>
-          <p id="live-value" aria-live="polite"></p><p>If the shopper would have used the link unaided, the extra staff time saved by reading this email is zero. A pilot must measure actual contacts, costs and collection scans.</p>
-        </details>
-      </div>
+      <section class="decision-strip" aria-label="Agent decision" aria-live="polite">
+        <div><h3 id="live-method">Reading the message</h3><p id="live-meaning"></p></div>
+        <div><h3>Agent action</h3><p id="live-action"></p></div>
+      </section>
+      <details id="live-details"><summary>Inspect this decision</summary><div id="live-trace"></div></details>
     </section>
     <p id="announce" class="sr-only" aria-live="polite" aria-atomic="true"></p>
   </main>

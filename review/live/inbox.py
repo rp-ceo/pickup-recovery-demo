@@ -8,6 +8,7 @@ from intent import read_intent
 from messages import offer_message, window_label
 from pickup import Case, handle
 from reader import Reader
+from visit import BeforeVisit
 
 
 class LiveInbox:
@@ -95,6 +96,9 @@ def start_inbox():
 
 def new_case(setup):
     global inbox
+    if setup == "before":
+        inbox = BeforeVisit(model)
+        return json.dumps(inbox.open())
     inbox = LiveInbox(model, setup)
     return json.dumps({**inbox.conversation(inbox.opening), "message": inbox.opening,
                        "calls": inbox.tools.calls, "impact": inbox.impact()})

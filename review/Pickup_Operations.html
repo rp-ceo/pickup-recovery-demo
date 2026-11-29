@@ -134,52 +134,52 @@ dialog::backdrop{background:#061527ba;backdrop-filter:blur(3px)}
 footer>span{flex:none}
 
 
-.inbox-grid{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr)}
-.conversation{min-width:0;background:#f5f8fc;border-right:1px solid var(--line)}
-.conversation-head,.impact-line,.rates,.composer,#live-choices{display:flex;gap:9px;align-items:center}
-.conversation-head{justify-content:space-between;padding:14px 19px 7px}
-#live-reset,#live-retry,.decision-link{font-size:12px;color:#185380;text-decoration:underline;text-underline-offset:3px}
-#live-thread{height:clamp(195px,27vh,275px);overflow:auto;padding:6px 18px 12px;scrollbar-width:thin}
-#live-thread li+li{margin-top:9px}
-#live-thread .bubble{font-size:14px;background:white}
+.case-switch{display:inline-flex;gap:4px;background:#15273d;border:1px solid #394e66;border-radius:13px;padding:4px;margin-bottom:14px}
+.case-switch a{display:block;padding:8px 17px;font-size:14px;border-radius:9px;text-decoration:none;color:#d0ddec}
+.case-switch a[aria-current=page]{background:#fff;color:var(--ink);font-weight:650}
+.inbox-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(225px,1fr)}
+.conversation{min-width:0;background:#f4f7fb;border-right:1px solid var(--line)}
+.conversation-head,.composer,#live-choices{display:flex;gap:9px;align-items:center}
+.conversation-head{justify-content:space-between;padding:15px 19px 8px}
+.conversation-head h3{display:flex;gap:8px;align-items:center}
+#live-reset,#live-retry{font-size:12px;color:#185380;text-decoration:underline;text-underline-offset:3px}
+#live-thread{height:clamp(240px,34vh,385px);overflow:auto;padding:8px 18px 14px;scrollbar-width:thin}
+#live-thread li+li{margin-top:11px}
+#live-thread .bubble{font-size:15px;background:white;max-width:86%}
 #live-thread .out .bubble{background:#17354e}
 #live-thread .indicator{color:#254c69}
-.decision-link{padding:3px 0 0;font-size:11px}
-#live-form{border-top:1px solid var(--line);padding:12px 18px;background:#fff}
-#live-form label,.decision-step h4,.model-comparison h4{display:block;color:#325470;font-size:12px;font-weight:650;margin:0 0 4px}
-#live-choices{flex-wrap:wrap;margin:6px 0}
-#live-choices:empty{margin:0}
-#live-choices button{font-size:12px;border:1px solid #adc6dc;border-radius:22px;color:#16436b;background:#eff7ff;padding:5px 11px}
+#live-form{border-top:1px solid var(--line);padding:10px 16px;background:white}
+#live-choices{flex-wrap:wrap;margin-bottom:7px}
+#live-choices:empty{display:none}
+#live-choices button,.reply-windows button{color:#154773;background:#edf6ff;border:1px solid #aac8de;border-radius:8px;padding:6px 9px;font-size:13px}
+.reply-windows{display:grid;gap:5px;margin-top:8px}
+.reply-windows button{text-align:left}
 .composer{align-items:stretch}
-#live-input{min-width:0;flex:1;border:1px solid #a7bbce;border-radius:8px;background:white;color:var(--ink);font:inherit;font-size:14px;line-height:1.3;padding:8px 9px;resize:vertical}
-#live-send{border-radius:10px;padding:6px 14px;background:var(--brand);color:#00172d;font-weight:650;font-size:13px}
-#live-status,#live-failure{font-size:12px;color:#4d6278;margin-top:6px}
-#live-answer{padding:17px 21px;min-width:0}
-#decision-title{font-size:22px;letter-spacing:-.04em;line-height:1.12;margin:4px 0 12px}
-.decision-step{padding:0 0 10px 12px;border-left:2px solid #c5d8e7}
-.decision-step:last-of-type{padding-bottom:0}
-.decision-step p,#live-trace details,#live-estimate p{font-size:13px;line-height:1.42}
-.model-comparison{margin:4px 0 9px;padding:9px 12px;background:#eaf5ff;border-radius:8px}
-.model-comparison p{font-size:13px}
-#live-trace details{margin-top:7px;color:#345973}
-#live-trace summary,#live-estimate summary{cursor:pointer}
-#live-trace pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:190px;overflow:auto}
-.case-impact{padding:12px 19px;border-top:1px solid var(--line);background:#fafcfe}
-.impact-line{justify-content:space-between;flex-wrap:wrap}
-.impact-line h3{font-size:14px}.impact-line p{font-size:13px;color:#254b69}
-#live-estimate{font-size:12px;color:#365570;margin-top:5px}
-#live-estimate p{margin:7px 0;max-width:720px}
-.rates{flex-wrap:wrap;margin:8px 0}.rates input{width:65px;color:var(--ink);padding:4px;border:1px solid #a7bbce;border-radius:4px}
-#live-value{font-weight:650;color:#153b5d}
-@media(max-width:690px){.inbox-grid{grid-template-columns:1fr}.conversation{border-right:0;border-bottom:1px solid var(--line)}#live-thread{height:185px}#live-answer,.case-impact,#live-form{padding:10px 13px}.conversation-head{padding:10px 13px 4px}.impact-line{gap:3px}#decision-title{font-size:19px}}
-
-.reply-windows{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
-.reply-windows button{background:#eef6ff;color:#123a5e;padding:4px 8px;font-size:12px;border:1px solid #bfd3e6;border-radius:6px;text-align:left}
-.reply-windows button:disabled{opacity:.75}
-#live-snapshot{display:none}
-@media(max-width:690px){#live-snapshot:not([hidden]){display:block;font-size:12px;background:#e9f4ff;color:#15476e;padding:7px 13px;border-bottom:1px solid #c6d9e8}}
-
-@media(max-width:690px){#live-thread:not(:has(> :nth-child(3))){height:auto;min-height:155px;overflow:visible}}
+#live-input{min-width:0;flex:1;border:1px solid #a7bbce;border-radius:8px;background:white;color:var(--ink);font:inherit;font-size:14px;line-height:1.3;padding:9px;resize:vertical}
+#live-send{border-radius:8px;padding:6px 14px;background:var(--brand);color:#00172d;font-weight:650;font-size:13px}
+#live-status,#live-failure{font-size:12px;color:#4d6278;margin-top:5px}
+#live-status:empty{display:none}
+.dispatch{background:#fbfdfd;min-width:0;padding-bottom:14px}
+#live-carrier{padding:5px 18px 4px 20px;overflow:auto;max-height:350px;scrollbar-width:thin}
+#live-carrier li{position:relative;padding:2px 0 13px 15px;margin-left:3px;border-left:1px solid #aacdcf}
+#live-carrier li:last-child{border-left-color:transparent;padding-bottom:2px}
+#live-carrier li:before{content:'';position:absolute;left:-4px;top:8px;border-radius:50%;width:7px;height:7px;background:#377d81}
+#live-carrier strong{display:block;font-size:14px;color:#184649;font-weight:620}
+#live-carrier p,#live-empty{font-size:13px;line-height:1.45;color:#465c69;overflow-wrap:anywhere}
+#live-empty{padding:0 19px}
+.decision-strip{display:grid;grid-template-columns:1fr 1fr;background:#13283e;color:white}
+.decision-strip>div{padding:12px 18px}
+.decision-strip>div:first-child{background:#e3f2ff;color:#143a59}
+.decision-strip h3{font-size:12px;color:#aedfff}
+.decision-strip>div:first-child h3{color:#22567c}
+.decision-strip p{font-size:15px;line-height:1.35;margin-top:3px}
+#live-details{margin:0;padding:7px 18px;color:#365570;font-size:12px}
+#live-details summary{cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+#live-trace{margin:7px 0;font-size:13px}
+#live-trace h4{margin:7px 0 3px}
+#live-trace pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:200px;overflow:auto;background:#f1f5f9;padding:10px}
+@media(max-width:690px){.inbox-grid{grid-template-columns:1fr}.conversation{border-right:0}.dispatch{padding:0 0 6px;border-top:1px solid var(--line)}.conversation-head{padding:8px 12px 5px}#live-thread{height:clamp(215px,33vh,300px);padding:6px 12px 10px}#live-form{padding:8px 12px}#live-carrier{max-height:140px;padding:3px 13px}#live-carrier li{padding-bottom:7px}.decision-strip>div{padding:9px 12px}.decision-strip p{font-size:13px}.case-switch{margin-bottom:9px}.case-switch a{padding:6px 10px}.intro{margin:13px 0}.intro p{font-size:13px}.dispatch h3{font-size:14px}}
+@media(max-width:690px){#live-thread:not(:has(> :nth-child(3))){height:auto;min-height:175px;max-height:355px}}
 </style>
 </head>
 <body>
@@ -210,9 +210,13 @@ footer>span{flex:none}
   </header>
   <main>
     <div class="intro">
-      <div><h1>Missed return <em>pickups</em></h1><p>See how the agent handles a missed collection. You can reply as the shopper.</p></div>
+      <div><h1>Missed return <em>pickups</em></h1><p>Reply as the shopper. Follow the agent’s checks with the carrier.</p></div>
 
     </div>
+    <nav class="case-switch" aria-label="Pickup scenarios">
+      <a id="mode-after" href="#recovery">After a missed pickup</a>
+      <a id="mode-before" href="#before-visit">Before the visit</a>
+    </nav>
     <section hidden class="desk" id="story-desk" aria-labelledby="case-title">
       <header class="case-head"><div><p class="eyebrow" id="case-group"></p><h2 id="case-title"></h2></div><span class="sim">Simulated case</span></header>
       <section id="desk-lane" class="work" aria-label="Pickup agent’s desk">
@@ -234,34 +238,29 @@ footer>span{flex:none}
       </div>
     </section>
     <section id="live-desk" class="desk" aria-labelledby="live-title">
-      <header class="case-head"><div><p class="eyebrow">Home collection</p><h2 id="live-title">The driver never arrived</h2></div><span class="sim">Simulated return</span></header>
-      <p id="live-snapshot" hidden></p>
+      <header class="case-head"><h2 id="live-title">The driver never arrived</h2><span class="sim">Simulated carrier</span></header>
       <div class="inbox-grid">
         <section class="conversation" aria-labelledby="conversation-title">
           <div class="conversation-head"><h3 id="conversation-title">Shopper conversation</h3><button id="live-reset" type="button">Restart case</button></div>
-          <ol id="live-thread" tabindex="0" aria-label="Shopper and agent messages"></ol>
+          <ol id="live-thread" tabindex="0" aria-live="polite" aria-label="Shopper and agent messages"></ol>
           <form id="live-form">
-            <label for="live-input">Reply as the shopper</label>
+            <label for="live-input" class="sr-only">Reply as the shopper</label>
             <div id="live-choices"></div>
-            <div class="composer"><textarea id="live-input" maxlength="1200" rows="2" placeholder="Write your own message…" required></textarea><button id="live-send" type="submit" disabled>Send</button></div>
+            <div class="composer"><textarea id="live-input" maxlength="1200" rows="1" placeholder="Reply as the shopper…" required></textarea><button id="live-send" type="submit" disabled>Send</button></div>
             <p id="live-status" role="status">Opening the case…</p>
-            <div id="live-failure" hidden><button id="live-retry" type="button">Retry live case</button> · <a href="#recording">Watch the recorded case</a> <a id="live-online" href="https://rp-ceo.github.io/pickup-recovery-demo/review/Pickup_Operations.html" hidden>Open live demo online ↗</a></div>
+            <div id="live-failure" hidden><button id="live-retry" type="button">Retry</button> · <a id="live-recording" href="#recording">Watch the recorded case</a> <a id="live-online" href="https://rp-ceo.github.io/pickup-recovery-demo/review/Pickup_Operations.html" hidden>Open online ↗</a></div>
           </form>
         </section>
-        <section id="live-answer" aria-live="polite" aria-labelledby="decision-title">
-          <p class="eyebrow">Agent’s decision</p><h3 id="decision-title">Reading the shopper’s email…</h3>
-          <div id="live-trace"></div>
+        <section class="dispatch" aria-labelledby="dispatch-title">
+          <div class="conversation-head"><h3 id="dispatch-title"><svg class="icon"><use href="#i-truck"/></svg> Carrier activity</h3></div>
+          <ol id="live-carrier" tabindex="0" aria-live="polite" aria-label="Carrier requests and results"></ol><p id="live-empty">Waiting for the first check.</p>
         </section>
       </div>
-      <div class="case-impact">
-        <div class="impact-line"><h3>Case outcome</h3><p id="live-impact">Awaiting a decision</p></div>
-        <details id="live-estimate"><summary>Estimate handling time and cost</summary>
-          <p>Assume one completed, unassisted rebooking replaces one staffed contact. Change the assumptions to match a merchant.</p>
-          <div class="rates"><label>Minutes per contact <input id="live-minutes" type="number" min="0" step="any" value="10"></label>
-          <label>Staff cost per hour (€) <input id="live-rate" type="number" min="0" step="any" value="24"></label></div>
-          <p id="live-value" aria-live="polite"></p><p>If the shopper would have used the link unaided, the extra staff time saved by reading this email is zero. A pilot must measure actual contacts, costs and collection scans.</p>
-        </details>
-      </div>
+      <section class="decision-strip" aria-label="Agent decision" aria-live="polite">
+        <div><h3 id="live-method">Reading the message</h3><p id="live-meaning"></p></div>
+        <div><h3>Agent action</h3><p id="live-action"></p></div>
+      </section>
+      <details id="live-details"><summary>Inspect this decision</summary><div id="live-trace"></div></details>
     </section>
     <p id="announce" class="sr-only" aria-live="polite" aria-atomic="true"></p>
   </main>
@@ -289,19 +288,8 @@ footer>span{flex:none}
     slot_choice:'The shopper is discussing a pickup window.',
     time_question:'The shopper may be asking about a time.'
   };
-  const outcomes = {
-    OFFERED:'Offered pickup times', RESOLVED:'Confirmed the pickup', HUMAN_REVIEW:'Sent to a person',
-    NEEDS_CLARIFICATION:'Asked for clarification', CHECK_POSSESSION:'Checking who has the parcel',
-    RETURN_WITHDRAWN:'Closed the return offer', BOOKING_QUESTION:'Checking the existing visit',
-    NEEDS_SLOT_CHOICE:'Asked for a new choice', WAITING_CARRIER:'Waiting for the carrier'
-  };
-  const holds = {
-    'Shopper reports address change':'The driver might go to the wrong address. Support must verify it before booking.',
-    'Shopper marked unavailable':'The driver marked the shopper unavailable. Support must check the two accounts.',
-    'Verify collection':'The collection scan needs checking before another driver is sent.',
-    'Payment question':'The merchant must review the charge before the case can proceed.'
-  };
-  let worker, timeout, session = 0, setup, ready = false, busy = false, ticket = 0, impact, pending;
+  let worker, timeout, setup, pending, ready = false, busy = false, session = 0;
+  const seen = new Map();
   function make(tag, text, cls) {
     const item = document.createElement(tag);
     if (text !== undefined) item.textContent = text;
@@ -309,191 +297,173 @@ footer>span{flex:none}
     return item;
   }
   function message(who, text) {
-    const row = make('li',undefined,who === 'Pickup agent' ? 'entry out arrive' : 'entry arrive');
+    const row = make('li',undefined,who === 'Shopper' ? 'entry out arrive' : 'entry arrive');
     row.append(make('span',who,'by'),make('div',text,'bubble'));
     thread.append(row);
     thread.scrollTop = thread.scrollHeight;
     return row;
   }
   function sync() {
-    get('send').disabled = !ready || busy || !input.value.trim();
-    [...activeWindows, ...get('choices').querySelectorAll('button')].forEach(b => { b.disabled = !ready || busy; });
+    get('send').disabled = busy || !ready || !input.value.trim();
+    for (const button of [...activeWindows, ...get('choices').children]) button.disabled = busy || !ready;
   }
-  function choices(offer) {
-    const list = get('choices');
-    list.replaceChildren();
-    if (!Object.keys(offer).length) return;
-    const add = (label, email) => {
-      const b = make('button',label); b.type = 'button'; b.title = email;
-      b.onclick = () => send(email); list.append(b);
-    };
-    add('Flag the old address','That entry phone belongs to the flat where I used to live.');
-  }
-  function estimate() {
-    const m = get('minutes').valueAsNumber, rate = get('rate').valueAsNumber;
-    const eligible = impact?.resolved && impact.notified && impact.bookings === 1 && !impact.handoffs;
-    let text = 'No handling-time credit while the case is open or needs staff.';
-    if (![m,rate].every(n => Number.isFinite(n) && n >= 0) || !Number.isFinite(m * rate))
-      text = 'Enter a valid, non-negative time and hourly rate.';
-    else if (eligible)
-      text = 'Illustrative capacity for this return: ' + m + ' min · ' +
-        new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR'}).format(m * rate / 60) + '.';
-    get('value').textContent = text;
-  }
-  function showImpact(value) {
-    impact = value;
-    const parts = [value.bookings + (value.bookings === 1 ? ' booking' : ' bookings'),
-      value.handoffs + (value.handoffs === 1 ? ' handoff' : ' handoffs')];
-    if (value.notified) parts.push('confirmation delivered');
-    parts.push(value.scan ? 'collection scan received' : 'no collection scan');
-    get('impact').textContent = parts.join(' · ');
-    estimate();
-  }
-  function evidence(data) {
-    const checks = new Map();
-    for (const {tool,result} of data.calls) {
-      if (tool === 'carrier.lookup') checks.set(tool,'Carrier visit: ' + String(result).replaceAll('_',' '));
-      if (tool === 'merchant.check_rebooking_permission') checks.set(tool,
-        result.approved && result.shopper_fee_cents === 0 ? 'Store covers the repeat visit' : 'Checked the merchant’s terms');
-      if (tool === 'carrier.available_slots') checks.set(tool, Object.keys(result).length + ' carrier windows available');
-      if (tool === 'support.check_booking_receipt') checks.set(tool, result === 'none' ? 'No existing booking' : 'Checked existing booking');
-      if (tool === 'carrier.book_once') checks.set(tool,'Carrier booking: ' + result);
-      if (tool === 'support.notify') checks.set(tool,'Confirmation delivered');
-      if (tool === 'support.handoff') checks.set(tool,'Assigned to ' + result);
-    }
-    return [...checks.values()];
-  }
-  function decision(data, submitter) {
-    thread.querySelectorAll('.decision-link').forEach(link=>link.setAttribute('aria-pressed',String(link === submitter)));
-    const trace = get('trace');
-    const line = (label,text) => {
-      const item = make('div',undefined,'decision-step');
-      item.append(make('h4',label),make('p',text)); trace.append(item);
-    };
-    trace.replaceChildren();
-    const booked = data.state === 'RESOLVED' && data.calls.some(c=>c.tool === 'carrier.book_once');
-    let title = outcomes[data.state] || data.state.toLowerCase().replaceAll('_',' ');
-    if (data.state === 'OFFERED' && data.had_offer) title = 'Kept the offer open';
-    if (data.state === 'RESOLVED' && data.previous_booking) title = 'Checked the existing booking';
-    document.getElementById('decision-title').textContent = title;
-    if (data.used_model) line('AI interpretation',readings[data.reading] || data.reading.replaceAll('_',' '));
-    else if (data.selected) line('Shopper’s choice','The reply matched option ' + data.selected + ' in this offer.');
-    else line('How the reply was read',data.method || 'A carrier event opened the case.');
-    const facts = evidence(data);
-    if (facts.length) line('What the agent checked',facts.join(' · '));
-    let reason = data.review || data.message;
-    if (booked) reason = 'The shopper chose an available window. The carrier accepted it and the shopper received the reference.';
-    else if (data.review) reason = holds[data.reason] || data.review;
-    else if (data.state === 'OFFERED' && !data.had_offer) reason = 'A missed visit and a funded replacement are on record. The agent can offer times and wait for the shopper’s choice.';
-    else if (data.state === 'OFFERED') reason = 'There is no confirmed choice to book. The shopper can still use the offer.';
-    else if (data.state === 'RESOLVED' && data.previous_booking) reason = 'The agent checked the existing reference. No second booking was requested.';
-    line('Why this action',reason);
-    if (data.comparison) {
-      const same = data.comparison.state === data.state && data.comparison.message === data.message;
-      const box = make('div',undefined,'model-comparison');
-      const short = {NEEDS_CLARIFICATION:'The agent asks what went wrong.',OFFERED:'The pickup times remain available.'};
-      box.append(make('h4','Same email with AI switched off'),make('p',same ? 'The workflow gave the same answer.' :
-        short[data.comparison.state] || outcomes[data.comparison.state] || data.comparison.state));
-      const d = make('details'); d.append(make('summary','Read the rules-only reply'),make('p',data.comparison.message));
-      box.append(d); trace.append(box);
-    }
-    if (data.calls.length) {
-      const d = make('details'); d.append(make('summary','Inspect tool calls ('+data.calls.length+')'),
-        make('pre',JSON.stringify(data.calls,null,2))); trace.append(d);
+  function carrierEvent(call) {
+    const r = call.result;
+    switch (call.tool) {
+      case 'carrier.lookup':
+        return ['Checked the original visit', r === 'missed' ? 'Carrier confirmed a missed pickup.'
+          : 'Carrier status: ' + String(r).replaceAll('_',' ')];
+      case 'carrier.available_slots':
+        return ['Requested replacement times', typeof r === 'object' && r
+          ? Object.values(r).join(' / ') || 'No times available.' : String(r)];
+      case 'carrier.book_once':
+        return ['Requested one pickup', String(r).startsWith('BK-') ? 'Booking confirmed · ' + r : String(r)];
+      case 'carrier.get_stop':
+        return ['Checked the booked address', r.street + (r.flat ? ' · ' + r.flat : ' · Flat number missing')];
+      case 'carrier.save_note':
+        return ['Sent the approved pickup note', 'Dispatch receipt · ' + r.booking + ' · ' + r.note];
+      default: return null;
     }
   }
-  function showTurn(data) {
-    activeWindows.forEach(b => { b.disabled = true; });
-    activeWindows = [];
-    const options = Object.entries(data.offer);
-    const row = message('Pickup agent',data.body);
+  function addEvent(call) {
+    const event = carrierEvent(call);
+    if (!event || seen.get(call.tool) === event[1]) return;
+    seen.set(call.tool,event[1]);
+    const row = make('li',undefined,'arrive');
+    row.append(make('strong',event[0]),make('p',event[1]));
+    get('carrier').append(row); get('empty').hidden = true;
+    get('carrier').scrollTop = get('carrier').scrollHeight;
+  }
+  function explain(d) {
+    if (d.before) return [d.used_model ? 'AI interpretation' : 'Booking check',d.meaning,d.action];
+    const method = d.used_model ? 'AI interpretation' : d.selected ? 'Shopper’s choice' : 'Booking check';
+    const meaning = d.used_model ? readings[d.reading] || d.reading.replaceAll('_',' ')
+      : d.selected ? 'The shopper chose window ' + d.selected + '.' : d.method;
+    let action = d.review || d.body;
+    if (d.reason === 'Shopper reports address change') action = 'Stop booking. Ask Support to verify the address.';
+    else if (d.reason === 'Shopper marked unavailable') action = 'Give Support both accounts before arranging another visit.';
+    else if (d.state === 'OFFERED') action = d.had_offer ? 'Keep the times open until the shopper chooses.'
+      : 'Offer the free windows approved by the store.';
+    else if (d.state === 'RESOLVED') action = d.previous_booking ? 'Keep the existing booking.' : 'Send the carrier’s confirmed time to the shopper.';
+    else if (d.state === 'NEEDS_CLARIFICATION') action = 'Ask a follow-up before changing the booking.';
+    return [method,meaning,action];
+  }
+  function details(d) {
+    const trace = get('trace'); trace.replaceChildren(); get('details').open = false;
+    if (d.comparison) {
+      trace.append(make('h4','Same reply without AI'),make('p',d.comparison.message));
+    }
+    if (d.calls.length) {
+      trace.append(make('h4','Tool results'),make('pre',JSON.stringify(d.calls,null,2)));
+    }
+    get('details').hidden = !trace.children.length;
+  }
+  function drawReply(d) {
+    const row = message('Pickup agent',d.body);
+    const options = Object.entries(d.offer);
     if (options.length) {
       const list = make('div',undefined,'reply-windows');
       for (const [id,label] of options) {
-        const b = make('button',id + ' · ' + label); b.type = 'button';
-        b.onclick = () => send(data.revision > 1 ? 'Option ' + id + '/' + data.revision : 'Option ' + id + ' please.');
-        activeWindows.push(b); list.append(b);
+        const button = make('button',label); button.type = 'button';
+        button.onclick = () => send(d.revision > 1 ? 'Option ' + id + '/' + d.revision : 'Option ' + id + ' please.');
+        activeWindows.push(button); list.append(button);
       }
       row.querySelector('.bubble').append(list);
     }
-    const mobile = get('snapshot');
-    mobile.textContent = data.used_model ? 'AI interpretation · ' + readings[data.reading] : '';
-    mobile.hidden = !data.used_model;
-    const link = make('button','See decision','decision-link');
-    link.type = 'button'; link.onclick = () => {
-      decision(data,link); document.getElementById('decision-title').scrollIntoView({block:'nearest'});
-    };
-    row.append(link); thread.scrollTop = thread.scrollHeight;
-    decision(data,link); showImpact(data.impact); choices(data.offer);
+    const suggestions = d.suggestions || (options.length ? [['The address is wrong','That entry phone belongs to the flat where I used to live.']] : []);
+    for (const [label,text] of suggestions) {
+      const button = make('button',label); button.type = 'button'; button.onclick = () => send(text); get('choices').append(button);
+    }
+    thread.scrollTop = thread.scrollHeight;
   }
   function progress(text) {
     pending?.remove();
-    pending = make('li',undefined,'entry out');
+    pending = make('li',undefined,'entry');
     const line = make('span',text,'indicator');
     const dots = make('span',undefined,'dots'); dots.setAttribute('aria-hidden','true');
     dots.append(make('i'),make('i'),make('i')); line.append(dots); pending.append(line);
     thread.append(pending); thread.scrollTop = thread.scrollHeight;
   }
+  const pause = ms => new Promise(resolve => setTimeout(resolve,matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms));
+  async function present(d, turn) {
+    const [method,meaning,action] = explain(d);
+    get('method').textContent = method; get('meaning').textContent = meaning;
+    get('action').textContent = d.calls.some(c=>c.tool.startsWith('carrier.')) ? 'Checking with the carrier…' : 'Preparing the reply…';
+    progress('Pickup agent is typing');
+    await pause(850);
+    if (turn !== session) return;
+    for (const call of d.calls) {
+      if (!carrierEvent(call)) continue;
+      const size = get('carrier').children.length;
+      addEvent(call);
+      if (size !== get('carrier').children.length) await pause(650);
+      if (turn !== session) return;
+    }
+    await pause(850);
+    if (turn !== session) return;
+    pending?.remove(); drawReply(d); details(d);
+    get('action').textContent = action;
+    busy = false; ready = true;
+    form.hidden = d.before && ['DONE','REVIEW'].includes(d.state);
+    get('status').textContent = '';
+    sync();
+  }
   function fail() {
     clearTimeout(timeout); worker?.terminate(); worker = null;
     ready = busy = false; pending?.remove();
-    get('failure').hidden = false; get('status').textContent = 'Live processing stopped. Restart the case or open the recording.';
-    sync();
+    get('failure').hidden = false; get('status').textContent = 'Couldn’t load the live case.';
+    get('action').textContent = 'Restart or open the recording.'; sync();
   }
   function request(type,value) {
     busy = true; sync(); clearTimeout(timeout);
-    timeout = setTimeout(fail,90000);
-    worker.postMessage({type,value,session});
+    timeout = setTimeout(fail,90000); worker.postMessage({type,value,session});
   }
   function send(email) {
     if (!ready || busy || !email.trim()) return;
-    message('Shopper',email); progress('Reading the reply');
-    input.value = ''; get('status').textContent = 'Checking this return…';
-    request('email',email);
+    activeWindows.forEach(b=>{b.disabled = true;}); activeWindows = [];
+    get('choices').replaceChildren(); get('details').hidden = true;
+    message('Shopper',email); progress('Reading your reply');
+    get('method').textContent = 'Reading the reply'; get('meaning').textContent = '';
+    get('action').textContent = 'Checking this return…';
+    input.value = ''; request('email',email);
   }
   function start(next) {
-    setup = next; session++; ticket = 0; ready = busy = false; impact = undefined;
-    activeWindows = []; get('snapshot').hidden = true;
-    thread.replaceChildren(); get('trace').replaceChildren(); get('choices').replaceChildren();
-    get('impact').textContent = 'Awaiting a decision'; estimate(); get('estimate').open = false;
-    get('failure').hidden = true; input.value = '';
-    get('title').textContent = next === 'dispute' ? 'The driver marked the shopper unavailable'
-      : next === 'offered' ? 'The carrier reported a missed visit' : 'The driver never arrived';
-    document.getElementById('decision-title').textContent = 'Checking the return…';
-    if (next !== 'offered') message('Shopper',opening);
-    progress(next === 'offered' ? 'Checking the carrier alert' : 'Reading the shopper’s email');
-    if (location.protocol === 'file:') {fail(); return;}
-    get('status').textContent = 'Loading the model on this device. You can write while it loads.';
+    setup = next; session++; ready = busy = false; seen.clear(); form.hidden = false;
+    clearTimeout(timeout); activeWindows = []; thread.replaceChildren();
+    get('carrier').replaceChildren(); get('empty').hidden = false; get('choices').replaceChildren();
+    get('details').hidden = true; get('failure').hidden = true; input.value = '';
+    get('title').textContent = {first:'The driver never arrived',before:'The driver needs a flat number',dispute:'Two accounts of the same visit',offered:'The carrier reported a missed visit'}[next];
+    get('method').textContent = 'Opening the case'; get('meaning').textContent = '';
+    get('action').textContent = next === 'before' ? 'Read the booked stop before dispatch.' : 'Read the pickup record.';
+    const firstEmail = next === 'first' || next === 'dispute';
+    if (firstEmail) message('Shopper',opening);
+    progress(firstEmail ? 'Reading the shopper’s email' : 'Checking the pickup record');
+    get('recording').href = next === 'before' ? '#before-visit/entrance' : '#recording';
+    if (location.protocol === 'file:') {fail();return;}
+    get('status').textContent = 'Loading the case on this device…';
     if (!worker) {
-      try { worker = new Worker(new URL('live/worker.js?v=0c5fa36faf9f',document.baseURI)); }
-      catch { fail(); return; }
+      try { worker = new Worker(new URL('live/worker.js?v=0f59ecc5f592',document.baseURI)); }
+      catch {fail();return;}
       worker.onerror = fail;
       worker.onmessage = ({data}) => {
         if (data.session !== session) return;
         clearTimeout(timeout);
         if (data.type === 'error') {fail();return;}
-        if (data.type === 'start' && setup !== 'offered') {
+        if (data.type === 'start' && (setup === 'first' || setup === 'dispute')) {
           request('email',opening); return;
         }
-        pending?.remove(); ready = true; busy = false;
-        const result = data.result;
-        if (data.type === 'start') {
-          showTurn({...result,state:'OFFERED',used_model:false,method:'The carrier reported a missed pickup.'});
-        } else showTurn(result);
-        ticket++;
-        get('status').textContent = 'English works best. Messages stay in this browser.';
-        sync();
+        const d = data.type === 'start' && setup === 'offered'
+          ? {...data.result,state:'OFFERED',method:'The carrier reported a missed pickup.'} : data.result;
+        get('status').textContent = ''; present(d,session);
       };
     }
-    request('start',setup);
+    request('start',next);
   }
-  form.onsubmit = e => {e.preventDefault(); send(input.value.trim());};
+  form.onsubmit = e => {e.preventDefault();send(input.value.trim());};
   input.oninput = sync;
   get('online').hidden = location.protocol !== 'file:';
-  get('reset').onclick = () => start(setup);
-  get('retry').onclick = () => start(setup);
-  get('rate').oninput = get('minutes').oninput = estimate;
-  return {open(next) { if (setup !== next || (!worker && !ticket)) start(next); }};
+  get('reset').onclick = () => start(setup); get('retry').onclick = () => start(setup);
+  return {open(next) { if (setup !== next || !worker) start(next); }};
 })();
 </script>
 <script>'use strict';
@@ -546,7 +516,7 @@ function inspect(ev) {
   by('inspection').showModal();
 }
 function threadEntry(ev, animate) {
-  const entry = node('li','entry'+(ev.actor === 'Agent' ? ' out' : '')+(animate ? ' arrive' : ''));
+  const entry = node('li','entry'+((ev.room === 'shopper' ? ev.actor.startsWith('Shopper') : ev.actor === 'Agent') ? ' out' : '')+(animate ? ' arrive' : ''));
   const label = ev.actor === 'Agent' ? (ev.room === 'shopper' ? 'Pickup agent → Shopper' : 'Pickup agent → Carrier')
     : ev.actor === 'Carrier' ? 'Carrier update' : ev.actor;
   const bubble = node('div','bubble',ev.text);
@@ -720,7 +690,10 @@ function choose(next) {
 }
 function openCase() {
   const route = location.hash.substring(1);
-  const live = ['', 'recovery', 'live', 'carrier-alert', 'dispute'].includes(route);
+  const live = ['', 'recovery', 'live', 'carrier-alert', 'dispute', 'before-visit'].includes(route);
+  const before = route.startsWith('before-visit');
+  by('mode-before').setAttribute('aria-current',before ? 'page' : 'false');
+  by('mode-after').setAttribute('aria-current',before ? 'false' : 'page');
   by('story-desk').hidden = live;
   by('live-desk').hidden = !live;
   by('history').hidden = by('about').hidden = live;
@@ -728,7 +701,7 @@ function openCase() {
   if (live) {
     stop(); key = route || 'recovery';
     by('announce').textContent = '';
-    liveInbox.open(route === 'carrier-alert' ? 'offered' : route === 'dispute' ? 'dispute' : 'first');
+    liveInbox.open(before ? 'before' : route === 'carrier-alert' ? 'offered' : route === 'dispute' ? 'dispute' : 'first');
     return;
   }
   key = Object.hasOwn(stories,route) ? route : route === 'before-visit' ? 'before-visit/entrance' : 'recovery';

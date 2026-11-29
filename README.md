@@ -4,7 +4,7 @@ The shopper still has the parcel and has to ask the store what to do. After a ve
 
 [Open the missed-pickup conversation](https://rp-ceo.github.io/pickup-recovery-demo/review/Pickup_Operations.html). The first email arrives from a shopper who waited at home with their parcel. A compact English model interprets their message on the visitor’s device. The workflow checks a simulated carrier record and the store’s terms, then offers available windows. Choose a window, write a reply or tell the agent the entry phone belongs to an old flat. The same conversation continues through booking or handoff.
 
-The decision beside each reply shows the interpretation, tool results and action. When the workflow uses the model’s reading, it also runs the same email through a separate copy of the case with the model switched off. This comparison cannot change the live case. **Case outcome** counts bookings and handoffs for the current return and shows whether a confirmation or a collection scan exists. The optional estimate uses editable assumptions about one staffed contact.
+Carrier activity shows the simulated requests and replies. Under the conversation, the decision shows what the model interpreted or which booking rule ran. **Inspect this decision** includes the actual tool results and, when the model contributed, the response the rules alone would have given. In **Before the visit**, a missing flat number prompts one question. The shopper approves the complete note and the agent checks the carrier’s receipt before confirming it. Use a fictional address in the demo.
 
 The live case uses [MinishLab’s Potion Base 8M](https://huggingface.co/minishlab/potion-base-8M) in the browser. The additional recorded stories are under **Other cases**. Their model readings were recorded with Qwen. Both use the project's Python pickup rules.
 
@@ -14,7 +14,7 @@ To try your own message from the project folder, run:
 python3 agent/demo.py P101 --message "The pickup didn't happen. Can you help?"
 ```
 
-On Windows, use `py -3` and install the [requirements](#run-it-locally) first. The [local inbox](review/local_inbox/) keeps a conversation open across replies. The [pre-visit demo](https://rp-ceo.github.io/pickup-recovery-demo/review/Pickup_Operations.html#before-visit/entrance) shows how the carrier acknowledges new directions before dispatch.
+On Windows, use `py -3` and install the [requirements](#run-it-locally) first. The [local inbox](review/local_inbox/) keeps a conversation open across replies. The [pre-visit demo](https://rp-ceo.github.io/pickup-recovery-demo/review/Pickup_Operations.html#before-visit) shows how the carrier acknowledges new directions before dispatch.
 
 ## What changes for the shopper
 

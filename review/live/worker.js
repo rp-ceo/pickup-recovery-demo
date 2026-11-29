@@ -1,5 +1,5 @@
 const runtimeURL = 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/';
-const policyFiles = ['carrier.py','choices.py','email_reply.py','fixtures.json','intent.py','messages.py','pickup.py','states.py'];
+const policyFiles = ['carrier.py','choices.py','email_reply.py','fixtures.json','intent.py','messages.py','pickup.py','readiness.py','states.py'];
 let runtime;
 
 async function load() {
@@ -16,7 +16,7 @@ async function load() {
   await Promise.all([
     python.loadPackage('tzdata'),
     ...policyFiles.map(name => install('../../agent/' + name, name)),
-    ...['inbox.py','reader.py','model/vocab.txt','model/vectors.bin'].map(name => install(name,name)),
+    ...['inbox.py','reader.py','visit.py','model/vocab.txt','model/vectors.bin'].map(name => install(name,name)),
   ]);
   python.runPython("import sys; sys.path.insert(0, '/pickup'); from inbox import start_inbox, new_case, send_email; start_inbox()");
   return python;
