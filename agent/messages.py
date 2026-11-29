@@ -9,7 +9,7 @@ def plain_spanish(text):
 
 
 SPANISH = re.compile(r"\b(?:mensajero|repartidor|recogida|recoger|paquete|jueves|miércoles|miercoles|"
-                     r"lunes|martes|viernes|sábado|sabado|domingo|opción|gracias|sí|perfecto|vinieron|vin[oí]|"
+                     r"caja|bulto|cartero|cartera|taquilla|transportista|timbre|lunes|martes|viernes|sábado|sabado|domingo|opción|gracias|sí|perfecto|vinieron|vin[oí]|"
                      r"devolución|recogieron|reembolso|cobrar|dirección|entregué|dejé|llevó|"
                      r"ha venido|días seguidos|dependient[ea]|encargad[oa]|se (?:lo|la) di|"
                      r"devolverlo|devolverla|me lo quedo|me la quedo|hace falta que vengan|lo recojan|"

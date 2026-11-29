@@ -211,8 +211,10 @@ function choose(next) {
 }
 function openCase() {
   const route = location.hash.substring(1);
-  const live = ['', 'recovery', 'live', 'carrier-alert', 'shopper-first', 'dispute', 'before-visit'].includes(route);
+  const live = ['', 'recovery', 'live', 'carrier-alert', 'shopper-first', 'dispute', 'before-visit', 'ticket'].includes(route);
   const before = route.startsWith('before-visit');
+  by('ticket-controls').hidden = route !== 'ticket';
+  by('try-ticket').setAttribute('aria-current',route === 'ticket' ? 'page' : 'false');
   by('risk-picker').hidden = !before;
   const picker = by('risk');
   picker.querySelector('[data-library]')?.remove();
@@ -229,7 +231,7 @@ function openCase() {
   if (live) {
     stop(); key = route || 'recovery';
     by('announce').textContent = '';
-    liveInbox.open(before ? 'before' : route === 'dispute' ? 'dispute' : route === 'shopper-first' ? 'first' : 'offered');
+    liveInbox.open(route === 'ticket' ? by('ticket-record').value : before ? 'before' : route === 'dispute' ? 'dispute' : route === 'shopper-first' ? 'first' : 'offered');
     return;
   }
   key = Object.hasOwn(stories,route) ? route : route === 'before-visit' ? 'before-visit/entrance' : 'recovery';

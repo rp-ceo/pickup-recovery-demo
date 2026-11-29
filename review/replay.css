@@ -184,3 +184,7 @@ footer>span{flex:none}
 }
 
 @media(max-width:480px){.mast{gap:8px}.mast-tools{gap:8px;flex-shrink:0}.mast-tools button{white-space:nowrap}.brand{font-size:14px;gap:5px}.mast-tools #guide-open{padding:4px 0;font-size:12px}}
+
+#try-ticket{font-size:14px;font-weight:650;color:#8cd6ff;text-underline-offset:3px}
+#ticket-controls{color:#d3dfeb;font-size:13px}
+#ticket-record{max-width:100%;margin:4px;padding:5px;border-radius:6px}

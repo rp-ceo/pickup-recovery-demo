@@ -4,19 +4,20 @@ from copy import deepcopy
 from carrier import MockServices
 from choices import read_choice
 from email_reply import current_reply
-from intent import read_intent
-from messages import offer_message, window_label
+from intent import PARCEL_STILL_HERE, read_intent
+from messages import offer_message, plain_spanish, window_label
 from pickup import Case, handle
 from reader import Reader
 from visit import BeforeVisit
 
 
 class LiveInbox:
-    def __init__(self, reader, setup="offered"):
+    def __init__(self, reader, setup="offered", compare=False):
         record = {"offered": "P101", "first": "P101", "dispute": "P103"}[setup]
         self.reader = reader
         self.case = Case(record)
         self.tools = MockServices()
+        self.compare = compare
         self.turn = 0
         self.opening = None
         if setup == "offered":
@@ -40,6 +41,9 @@ class LiveInbox:
                 method = "The message matched an existing pickup rule."
                 return explicit
             method = "The workflow used the model’s reading."
+            if suggested == "already_collected" and PARCEL_STILL_HERE.search(plain_spanish(text).replace("’", "'")):
+                method = "The shopper still has the parcel. Check what happened before arranging a visit."
+                return "unknown"
             if suggested in {"unknown", "other", "time_question", "slot_choice"}:
                 method = "The model supplied no instruction the workflow could act on."
                 return "unknown"
@@ -49,18 +53,15 @@ class LiveInbox:
         previous_offer = bool(self.case.offered)
         previous_booking = self.case.booking_reference
         start = len(self.tools.calls)
-        baseline = deepcopy((self.case, self.tools)) if suggested != "unknown" else None
+        baseline = deepcopy((self.case, self.tools)) if self.compare or suggested != "unknown" else None
         self.turn += 1
         result = handle(self.case, self.tools, email.strip(), classify=classify, message_id=str(self.turn))
         calls = self.tools.calls[start:]
         task = self.tools.queue.get(self.case.case_id)
-        if task and task["reason"] == "Shopper marked unavailable" and not (used_model and suggested == "visit_dispute"):
-            used_model = False
-            method = "The carrier’s attempt record determined this handoff."
         if not used_model and (choice.slot or choice.answer):
             method = "The workflow matched the reply to the current offer."
         comparison = None
-        if used_model:
+        if used_model or self.compare:
             shadow_case, shadow_tools = baseline
             otherwise = handle(shadow_case, shadow_tools, email.strip(), message_id=str(self.turn))
             comparison = {"state": shadow_case.state.value, "message": otherwise["message"]}
@@ -101,7 +102,8 @@ def new_case(setup):
     if setup == "before":
         inbox = BeforeVisit(model)
         return json.dumps(inbox.open())
-    inbox = LiveInbox(model, setup)
+    custom = {"ticket-missed": "first", "ticket-disputed": "dispute"}
+    inbox = LiveInbox(model, custom.get(setup, setup), compare=setup in custom)
     return json.dumps({**inbox.conversation(inbox.opening), "message": inbox.opening,
                        "calls": inbox.tools.calls, "impact": inbox.impact()})
 

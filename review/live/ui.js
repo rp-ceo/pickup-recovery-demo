@@ -17,6 +17,7 @@ const liveInbox = (() => {
     time_question:'The shopper may be asking about a time.'
   };
   let worker, timeout, setup, pending, ready = false, busy = false, session = 0;
+  let firstTicket = null;
   const seen = new Map();
   let recognisedMiss = false;
   const questions = {
@@ -89,7 +90,7 @@ const liveInbox = (() => {
     if (d.reason === 'Shopper reports address change') return d.used_model
       ? 'AI picked up the hint about an old address. The agent paused the offer so Support can verify where to send the driver.'
       : 'The shopper reported a different address. The agent paused booking until Support verifies it.';
-    if (d.reason === 'Shopper marked unavailable') return 'The driver marked the shopper unavailable. Support will compare both accounts before another visit.';
+    if (d.reason === 'Shopper marked unavailable') return (d.used_model ? readings[d.reading] + ' ' : '') + 'The driver marked the shopper unavailable. Support will compare both accounts before another visit.';
     if (d.reason === 'Shopper reports collection') return 'The shopper says the parcel has been handed over. The agent closed the offer and asked Support to verify the scan.';
     if (d.state === 'OFFERED' && !d.had_offer) {
       if (d.used_model && d.reading === 'pickup') recognisedMiss = true;
@@ -132,11 +133,17 @@ const liveInbox = (() => {
   function details(d) {
     const trace = get('trace'); trace.replaceChildren(); get('details').open = false;
     if (d.used_model) trace.append(make('h4','AI interpretation'),make('p',readings[d.reading] || d.meaning));
-    if (d.comparison) {
+    if (d.comparison && !setup.startsWith('ticket-')) {
       trace.append(make('h4','Same reply without AI'),make('p',d.comparison.message));
     }
     if (d.calls.length) {
       trace.append(make('h4','Tool results'),make('pre',JSON.stringify(d.calls,null,2)));
+    }
+    if (setup.startsWith('ticket-') && d.comparison) {
+      get('compare').hidden = false;
+      get('baseline').textContent = d.comparison.state === d.state && d.comparison.message === d.message
+        ? 'Same action and reply with the model switched off.'
+        : d.comparison.message;
     }
     get('details').hidden = !trace.children.length;
   }
@@ -221,16 +228,22 @@ const liveInbox = (() => {
     if (!ready || busy || !email.trim()) return;
     activeWindows.forEach(b=>{b.disabled = true;}); activeWindows = [];
     get('choices').replaceChildren(); get('details').hidden = true;
+    if (setup.startsWith('ticket-') && !firstTicket) firstTicket = email;
     message('Shopper',email); progress('Reading your reply');
     get('action').textContent = 'Checking this return…';
-    input.value = ''; request('email',email);
+    get('compare').hidden = true;
+    input.value = ''; input.placeholder = 'Reply as the shopper…'; request('email',email);
   }
-  function start(next) {
+  function start(next, replayTicket = null) {
+    firstTicket = replayTicket;
+    const custom = next.startsWith('ticket-');
+    get('compare').hidden = true;
+    input.placeholder = custom ? 'Write a shopper’s first email…' : 'Write your own reply as the shopper…';
     setup = next; recognisedMiss = false; session++; ready = busy = false; seen.clear(); form.hidden = false;
     clearTimeout(timeout); activeWindows = []; thread.replaceChildren();
     get('carrier').replaceChildren(); get('empty').hidden = false; get('choices').replaceChildren();
     get('outcome').hidden = true; get('details').hidden = true; get('failure').hidden = true; input.value = '';
-    get('title').textContent = {first:'The driver never arrived',before:'The driver needs a flat number',dispute:'Two accounts of the same visit',offered:'The carrier reported a missed visit'}[next];
+    get('title').textContent = {first:'The driver never arrived',before:'The driver needs a flat number',dispute:'Two accounts of the same visit',offered:'The carrier reported a missed visit'}[next] || 'Your pickup ticket';
     get('action').textContent = next === 'before' ? 'Read the booked stop before dispatch.' : 'Read the pickup record.';
     const firstEmail = next === 'first' || next === 'dispute';
     if (firstEmail) message('Shopper',opening);
@@ -249,6 +262,14 @@ const liveInbox = (() => {
         if (data.type === 'start' && (setup === 'first' || setup === 'dispute')) {
           request('email',opening); return;
         }
+        if (data.type === 'start' && setup.startsWith('ticket-')) {
+          pending?.remove(); busy = false; ready = true;
+          get('action').textContent = 'Send a shopper email. Change the carrier record to replay the same ticket.';
+          get('status').textContent = '';
+          if (firstTicket) send(firstTicket);
+          else { input.focus({preventScroll:true}); sync(); }
+          return;
+        }
         const d = data.type === 'start' && setup === 'offered'
           ? {...data.result,state:'OFFERED',method:'The carrier reported a missed pickup.'} : data.result;
         get('status').textContent = ''; present(d,session);
@@ -257,6 +278,7 @@ const liveInbox = (() => {
     request('start',next);
   }
   form.onsubmit = e => {e.preventDefault();send(input.value.trim());};
+  document.getElementById('ticket-record').onchange = e => start(e.target.value, firstTicket);
   input.oninput = sync;
   get('online').hidden = location.protocol !== 'file:';
   get('reset').onclick = () => start(setup); get('retry').onclick = () => start(setup);

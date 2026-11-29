@@ -2,11 +2,12 @@ import re
 from dataclasses import replace
 
 from intent import read_intent
+from messages import plain_spanish
 from readiness import Visit, check_visit
 
 
 STREET = "18 Market Street"
-UNIT = r"(?:flat|apartment|apt\.?|unit)\s*#?\s*(\d{1,4}[a-z]?)"
+UNIT = r"(?:flat|apartment|apt\.?|unit|piso|apartamento)\s*#?\s*(\d{1,4}[a-z]?)"
 
 
 KNOWN_STREET = r"18\s+market\s+(?:street|st\.?)"
@@ -26,6 +27,8 @@ def normalized(text):
 
 def confirms_note(text):
     parts = [part.strip() for part in re.split(r"[,!.;]+|\s+and\s+", normalized(text)) if part.strip()]
+    if plain_spanish(normalized(text)) in {"si", "si, guardalo", "si, correcto", "guardalo", "confirmo"}:
+        return True
     return bool(parts) and all(CONSENT.fullmatch(part.removesuffix(" please")) for part in parts)
 
 
@@ -34,6 +37,7 @@ def read_unit(text):
     bare = re.sub(r"^(?:hi|hello|hey)[,!\.\s]+", "", bare)
     bare = re.sub(r"^(?:(?:i'm|i am|we're|we are|i live|we live) (?:in|at)|it's|it is|"
                   r"my (?:flat|apartment) number is|the address is)\s+", "", bare)
+    bare = re.sub(r"^(?:same building|same address|mismo edificio)[,; ]+", "", bare)
     bare = re.sub(r"[, ]+thanks$", "", bare).strip()
     if re.fullmatch(r"\d{1,4}[a-z]?", bare):
         return bare.upper()
@@ -44,19 +48,23 @@ def read_unit(text):
     return None
 
 
-BUZZER = re.compile(r"(?:the |our |my )?(?:buzzer|intercom|doorbell)(?: label)? (?:says|reads|is labelled|is labeled|shows) "
+BUZZER = re.compile(r"(?:(?:the |our |my )?(?:buzzer|intercom|doorbell)(?: label)? (?:says|reads|is labelled|is labeled|shows)|(?:el )?(?:timbre|portero) (?:dice|pone)) "
                     r"([A-Za-zÀ-ž][A-Za-zÀ-ž'’-]*(?: [A-ZÀ-Þ][A-Za-zÀ-ž'’-]*){0,2})[.!]?$", re.IGNORECASE)
 
 
+RING_NAME = re.compile(r"(?:please )?(?:ring|buzz) ([^\W\d_]+(?:[ ’'-][^\W\d_]+){0,2}) "
+                       r"on (?:the |our )?(?:buzzer|intercom|doorbell)[.!]?", re.I)
+
+
 def pickup_note(text):
-    parts = re.split(r"(?:[.,;]\s*|\s+and\s+)(?=(?:(?:the|our|my) )?(?:buzzer|intercom|doorbell)\b)", text.strip(), flags=re.I)
+    parts = re.split(r"(?:[.,;]\s*|\s+and\s+)(?=(?:(?:the|our|my) )?(?:buzzer|intercom|doorbell)\b|(?:el )?(?:timbre|portero)\b|(?:please )?(?:ring|buzz) )", text.strip(), flags=re.I)
     unit = read_unit(parts[0])
     if not unit:
         return None
     note = f"{STREET}, Flat {unit}"
     if len(parts) == 1:
         return note
-    label = BUZZER.fullmatch(parts[1]) if len(parts) == 2 else None
+    label = (BUZZER.fullmatch(parts[1]) or RING_NAME.fullmatch(parts[1])) if len(parts) == 2 else None
     return f"{note}. Buzzer: {label[1]}" if label else None
 
 

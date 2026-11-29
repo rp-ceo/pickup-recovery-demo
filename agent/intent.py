@@ -48,14 +48,17 @@ DROP_POINT = r"(?:drop[- ]?off(?: point)?|parcel (?:shop|locker)|post office|dep
 DROP_POINT_ES = r"(?:punto de (?:entrega|recogida|devolucion)|(?:oficina de )?correos|taquilla)"
 SHOP_STAFF = r"(?:shop assistant|(?:shop |store |counter )?clerk|shopkeeper)"
 HANDOVER_ES = (r"(?:se (?:lo|la|los|las) (?:di|dimos|entregue|entregamos)|"
-               r"(?:di|dimos|entregue|entregamos) (?:el paquete|la caja)) "
+               r"(?:(?:le )?(?:di|dio|dimos|dieron)|entregue|entrego|entregamos) (?:el paquete|la caja)) "
                r"(?:al |a la |a un |a una )(?:dependient[ea]|encargad[oa]|emplead[oa]|"
-               r"mensajer[oa]|repartidor(?:a)?)")
+               r"mensajer[oa]|carter[oa]|transportista|repartidor(?:a)?)")
 COMPLETED_COLLECTION = (
     r"(?:was|got|has been) (?:already |finally )?(?:collected|picked up|dropped off)",
     rf"(?:dropped|handed) {PARCEL} (?:off|in) (?:at|to) "
     rf"(?:the |a |my )?{DROP_POINT}",
+    rf"(?:handed|gave|passed) {PARCEL} (?:over )?to (?:our |my |the |a )?(?:carrier|postal worker|{COURIER}|{SHOP_STAFF})",
     rf"(?:sent|posted|mailed|shipped) {PARCEL} (?:back|by (?:post|mail)|to (?:the )?(?:seller|store|shop))",
+    rf"(?:left|put|placed|deposited|dropped off) {PARCEL} (?:at|in|with) (?:a |the |our |my )?{DROP_POINT}",
+    rf"(?:dropped|checked) {PARCEL} (?:off|in) (?:at|with|in) (?:a |the |our |my )?{DROP_POINT}",
     rf"(?:took|taken|brought|delivered) {PARCEL} (?:back )?to (?:the |a )?{DROP_POINT}",
     rf"(?:already|finally) (?:collected|picked (?:{PARCEL} )?up)",
     rf"{COURIER} (?:did come|came|stopped by) and (?:collect(?:ed)? {PARCEL}|pick(?:ed)? {PARCEL} up)",
@@ -106,7 +109,7 @@ def asks_scan(message):
 DOUBTS_COLLECTION = re.compile(
     r"\b(?:don't think|do not think|not sure|can't confirm|cannot confirm|doubt|if|whether|"
     r"is it possible|no se si|no estoy segur[oa]|y si)\b[^.!?;]{0,48}$", re.I)
-NEGATED_HANDOVER = re.compile(r"\b(?:not|never|nobody|no one|no|nunca|tampoco|haven't|hasn't|hadn't) (?:already |actually |really )?$", re.I)
+NEGATED_HANDOVER = re.compile(r"\b(?:not|never|nobody|no one|no|nunca|tampoco|haven't|hasn't|hadn't|didn't|don't|will|might|could|should|to) (?:already |actually |really )?$", re.I)
 VISIT = r"(?:pickups?|collections?|drivers?|couriers?|visits?)"
 DECLINED_VISIT = (
     r"(?:no longer want|do not want|don't want) to return (?:it|this|the item)",
@@ -216,6 +219,14 @@ PARTIAL_COLLECTION = re.compile(
     r"un[oa] de (?:l[oa]s|mis|nuestr[oa]s) (?:(?:dos|tres|cuatro|\d+) )?(?:cajas|paquetes|bultos)|"
     r"(?:solo|solamente) (?:se llevo|recogio) un[oa])\b", re.I)
 
+ES_OBJECT = r"(?:(?:el|mi|nuestro|este) (?:paquete|bulto|envio)|(?:la|mi|nuestra|esta) (?:caja|devolucion))"
+ES_TRANSFER = (r"(?:(?:he|has|ha|hemos|han) (?:dejado|llevado|entregado|enviado|depositado|mandado)|"
+               r"deje|dejo|dejamos|lleve|llevo|llevamos|entregue|entrego|entregamos|envie|envio|deposite|mando)")
+ES_DESTINATION = rf"(?:en |a |al |por |con )(?:un |una |el |la )?(?:{DROP_POINT_ES}|mensajero|repartidor|transportista|tienda)"
+ES_HANDOVER = (rf"(?:lo |la ){ES_TRANSFER} (?:ya |ayer )?{ES_DESTINATION}|"
+               rf"(?:lo |la )(?:he |ha |han |hemos )?entregado\b|"
+               rf"{ES_TRANSFER} {ES_OBJECT} (?:ya |ayer )?{ES_DESTINATION}")
+
 SPANISH_INTENTS = (
     ("human", r"\b(?:agente|persona|hablar con|llamadme)\b"),
     ("money", r"\b(?:cobrar|cobraron|coste|cargo|compensacion|pagar|dinero)\b"),
@@ -230,7 +241,7 @@ SPANISH_INTENTS = (
                     r"(?:en )?las dos ocasiones[^.!?]{0,45}(?:nadie vino|no vino))\b"),
     ("courier_en_route", r"\b(?:esta en camino|esta en la puerta)\b"),
 
-    ("already_collected", rf"\b(?:{HANDOVER_ES}|(?:lo |la )?(?:entregue|deje) (?:el paquete |la caja )?"
+    ("already_collected", rf"\b(?:{ES_HANDOVER}|{HANDOVER_ES}|(?:lo |la )?(?:entregue|deje) (?:el paquete |la caja )?"
                           r"(?:al (?:mensajero|repartidor)|en (?:un|el) (?:punto|locker|buzon)|en correos)|"
                           rf"(?:lo |la )?(?:lleve|entregue|deje) (?:el paquete |la caja )?"
                           rf"(?:al |a |en (?:un |el |la )?){DROP_POINT_ES}|"
@@ -252,6 +263,7 @@ REPORTED_MISS = re.compile(
     rf"\b(?:{MISSED}|never collected|(?:wasn't|was not|not) collected|nadie (?:vino|ha venido)|"
     r"no (?:vino|llego|ha venido|lo recogieron|pasaron a recoger)|recogida (?:fallida|fallo))\b")
 PARCEL_STILL_HERE = re.compile(
+    r"(?:i've|we've|i have|we have) (?:still )?got (?:it|(?:the|my|our) (?:parcel|package|box|return))|"
     r"(?:i|we) still have (?:it|(?:the|my|our) (?:parcel|package|box|return))|"
     r"(?:it|(?:the|my|our) (?:parcel|package|packaging|box|return))(?: is|'s) still (?:here|at home|with me|with us)|"
     r"(?:i|we) (?:never|haven't|have not) handed (?:it|the parcel|the package) over|"
@@ -320,13 +332,37 @@ PARCEL_REPORT = re.compile(
     r"\b(?:el paquete|la caja|mi paquete) (?:fue|ha sido|ya no esta|se ha|se quedo)\b")
 
 
+TRANSFER_ACTION = re.compile(r"\b(?:dejado|depositado|entregado|enviado|llevado|entregaron|recibio|"
+                             r"handed|gave|dropped|posted|mailed|shipped|handing|mailing|delivered)\b")
+
+
+OTHER_HOLDER = re.compile(
+    rf"\b(?:[\w'-]+ (?:already |now |still )?(?:has|holds|kept) {PARCEL}|"
+    rf"(?:lo|la) (?:tiene|tienen|guarda|guardan) (?:el |la |mi |un |una )?(?:tienda|transportista|vecin[oa]|"
+    r"mensajero|repartidor|carter[oa]|ellos|ellas)|(?:el paquete|la caja) (?:esta|sigue|se quedo) con (?:el|la|mi|un|una) )")
+CUSTODY_WORDS = re.compile(r"\b(?:box|parcel|package|paquete|caja|bulto|correos|post office|locker|taquilla)\b")
+NEGATED_TRANSFER = re.compile(r"\b(?:haven't|have not|hasn't|has not|never|nobody(?:'s| has)?|no one(?:'s| has)?) "
+                              r"(?:yet )?(?:handed|collected|shipped|sent|dropped|taken|picked)\b")
+
+
 def unclear_custody(message):
-    for part in CLAUSE_BREAK.split(plain_spanish(message)):
+    text = plain_spanish(message).replace("’", "'")
+    if OTHER_HOLDER.search(text):
+        return True
+    if CUSTODY_WORDS.search(text) and re.search(r"\b(?:no se si|no estoy segur[oa]|not sure|unsure)\b", text):
+        return True
+    for part in CLAUSE_BREAK.split(text):
+        if NEGATED_TRANSFER.search(part):
+            continue
         if any(DOUBTS_COLLECTION.search(part[:event.start()]) for event in ALREADY_COLLECTED.finditer(part)):
             return True
         if PARCEL_REPORT.search(part) and not (PARCEL_STILL_HERE.fullmatch(part.strip()) or
                                               STILL_WITH_SHOPPER.fullmatch(part.strip()) or REPORTED_MISS.search(part)):
             return True
+        if TRANSFER_ACTION.search(part) and re.search(
+                rf"\b(?:{ES_OBJECT}|{PARCEL}|correos|locker|post office)\b", part):
+            if not re.search(r"\b(?:no|nunca|never|haven't|not)\b", part):
+                return True
     return False
 
 
@@ -396,6 +432,7 @@ def booking_concern(message):
         return True
     return any(not ADDRESS_OK.fullmatch(part.strip()) and (CUSTODY_REPORT.search(part) or CHANGED_VISIT.search(part))
                and not PARCEL_STILL_HERE.fullmatch(part.strip())
+               and not (PARCEL_STILL_HERE.search(text) and NEGATED_TRANSFER.search(part))
                for part in CLAUSE_BREAK.split(text))
 
 
@@ -431,6 +468,10 @@ def explicit_intent(text):
             return "unknown"
         if not NEGATED_HANDOVER.search(prefix):
             return "already_collected"
+    if re.search(r"\b(?:no longer have (?:the (?:box|parcel|package)|it)|(?:ya )?no (?:lo|la) (?:tengo|tenemos)|(?:ya )?no (?:tengo|tenemos) (?:el paquete|la caja)|(?:el paquete|la caja) ya no est[aá] conmigo)\b", normalized):
+        return "parcel_unavailable"
+    if PARCEL_STILL_HERE.search(normalized) and re.search(r"\b(?:wait(?:ed|ing)?|watch(?:ed|ing)?|esperando)\b", normalized):
+        return "pickup"
     if COURIER_ON_WAY.search(text):
         return "courier_en_route"
     if REFUND_STATUS.search(text) and not PICKUP_PRICING.search(text):

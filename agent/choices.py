@@ -84,7 +84,7 @@ WEEKDAYS = tuple("monday tuesday wednesday thursday friday saturday sunday".spli
 PREFIX = re.compile(r"^(?:(?:please )?(?:book(?: me)?(?: for)?|put me down for|sign me up for)|(?:please )?reserve|(?:please )?reserva(?:me)?(?: para)?|"
                     r"please|on|i(?:'d like| would like| want)(?: to (?:choose|go with|take))?|"
                     r"i (?:prefer|choose|can do)|i(?:'ll| will) take|me (?:va|viene) bien|prefiero|elijo) ")
-SUFFIX = re.compile(r"(?: works(?: for me)?| is (?:fine|good)| sounds good| (?:would suit|suits) me| (?:is|would be) perfect(?: for me)?|"
+SUFFIX = re.compile(r"(?: works(?: for me)?| is (?:fine|good)(?: for me)?| sounds good| (?:would suit|suits) me| (?:is|would be) perfect(?: for me)?|"
                     r" me (?:va|viene) bien)?(?: please| thanks| thank you)?$")
 ORDINALS = ("first", "second", "third", "fourth", "fifth")
 CHANGE = re.compile(r"\b(?:move|reschedule|switch|change|actually|instead|"

@@ -46,6 +46,11 @@
       <a id="mode-after" href="#recovery">After a missed pickup</a>
       <a id="mode-before" href="#before-visit">Before the visit</a>
     </nav>
+    <a id="try-ticket" href="#ticket">Try your own ticket</a>
+    <label id="ticket-controls" hidden>Carrier record <select id="ticket-record">
+      <option value="ticket-missed">Pickup missed</option>
+      <option value="ticket-disputed">Driver marked shopper unavailable</option>
+    </select></label>
     <label id="risk-picker" hidden>Pickup risk <select id="risk">
       <option value="before-visit">Missing flat number</option>
       <option value="before-visit/time">Nobody will be home</option>
@@ -91,6 +96,9 @@
       </section>
       <section id="live-outcome" class="decision-strip" hidden aria-label="Case outcome">
         <h3>Case outcome</h3><div id="live-facts"></div>
+      </section>
+      <section id="live-compare" class="decision-strip" hidden aria-live="polite">
+        <h3>Same ticket, rules only</h3><p id="live-baseline"></p>
       </section>
       <details id="live-details"><summary>Inspect this decision</summary><div id="live-trace"></div></details>
     </section>
