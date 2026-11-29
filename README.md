@@ -8,6 +8,8 @@ Carrier activity shows the simulated requests and replies. The decision shows wh
 
 The live case uses [MinishLab’s Potion Base 8M](https://huggingface.co/minishlab/potion-base-8M) in the browser. The additional recorded stories are under **Other cases**. Their model readings were recorded with Qwen. Both use the project's Python pickup rules.
 
+The [14-case English and Spanish check](review/evaluation/tickets.csv) compares the two modes on the same shopper emails and carrier records. Both chose the expected action in 12 of 14 cases. Both asked for clarification on the same indirect complaint under two carrier records. Across eight custody reports, neither mode booked from the old button or a later email choice. These simulated cases do not establish accuracy or savings on merchant traffic. Run `python3 review/evaluation/check.py` to see the individual misses and counts.
+
 To try your own message from the project folder, run:
 
 ```sh
