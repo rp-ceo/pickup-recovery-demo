@@ -32,12 +32,12 @@ self.onmessage = ({data}) => {
       const fn = python.globals.get(name);
       try {
         const result = JSON.parse(fn(data.value));
-        postMessage({type:data.type, result});
+        postMessage({type:data.type, session:data.session, result});
       } finally {
         fn.destroy();
       }
     } catch {
-      postMessage({type:'error'});
+      postMessage({type:'error', session:data.session});
     }
   });
 };

@@ -1,9 +1,11 @@
 import json
+from copy import deepcopy
 
 from carrier import MockServices
 from choices import read_choice
 from email_reply import current_reply
 from intent import read_intent
+from messages import offer_message, window_label
 from pickup import Case, handle
 from reader import Reader
 
@@ -15,8 +17,9 @@ class LiveInbox:
         self.case = Case(record)
         self.tools = MockServices()
         self.turn = 0
+        self.opening = None
         if setup == "offered":
-            handle(self.case, self.tools, "", carrier_event=True)
+            self.opening = handle(self.case, self.tools, "", carrier_event=True)["message"]
 
     def respond(self, email):
         if not isinstance(email, str) or not 1 <= len(email.strip()) <= 1200:
@@ -45,6 +48,7 @@ class LiveInbox:
         previous_offer = bool(self.case.offered)
         previous_booking = self.case.booking_reference
         start = len(self.tools.calls)
+        baseline = deepcopy((self.case, self.tools)) if suggested != "unknown" else None
         self.turn += 1
         result = handle(self.case, self.tools, email.strip(), classify=classify, message_id=str(self.turn))
         calls = self.tools.calls[start:]
@@ -54,12 +58,34 @@ class LiveInbox:
             method = "The carrier’s attempt record determined this handoff."
         if not used_model and (choice.slot or choice.answer):
             method = "The workflow matched the reply to the current offer."
-        return {"reading": suggested, "method": method, "used_model": used_model, "state": self.case.state.value,
+        comparison = None
+        if used_model:
+            shadow_case, shadow_tools = baseline
+            otherwise = handle(shadow_case, shadow_tools, email.strip(), message_id=str(self.turn))
+            comparison = {"state": shadow_case.state.value, "message": otherwise["message"]}
+        return {"comparison": comparison, "impact": self.impact(), "reading": suggested, "method": method, "used_model": used_model, "state": self.case.state.value,
                 "selected": choice.slot, "answer": choice.answer, "had_offer": previous_offer,
-                "previous_booking": previous_booking,
+                "previous_booking": previous_booking, **self.conversation(result["message"]),
                 "message": result["message"], "calls": calls, "review": task["next_step"] if task else None,
-                "reason": task["reason"] if task else None, "window": self.case.accepted_window, "offer": self.case.offered,
+                "reason": task["reason"] if task else None, "window": self.case.accepted_window,
                 "bookings": len(self.tools.bookings), "reference": self.case.booking_reference}
+
+    def conversation(self, message):
+        options = {key: window_label(value, self.case.language) for key, value in self.case.offered.items()}
+        body = message
+        if options:
+            instructions = offer_message(self.case, False, True, None)
+            if body.endswith(instructions):
+                prompt = "¿Qué franja prefieres?" if self.case.language == "es" else "Which window would you like?"
+                body = body[:-len(instructions)].strip() or prompt
+        return {"body": body, "offer": options, "revision": self.case.offer_number}
+
+    def impact(self):
+        reference = self.case.booking_reference
+        return {"bookings": len(self.tools.bookings), "handoffs": len(self.tools.queue),
+                "notified": bool(reference and reference in self.tools.notices),
+                "resolved": self.case.state.value == "RESOLVED" and self.case.resolved_at is not None,
+                "scan": self.case.collection_scan_observed_at is not None}
 
 
 def start_inbox():
@@ -70,7 +96,8 @@ def start_inbox():
 def new_case(setup):
     global inbox
     inbox = LiveInbox(model, setup)
-    return json.dumps(inbox.case.offered)
+    return json.dumps({**inbox.conversation(inbox.opening), "message": inbox.opening,
+                       "calls": inbox.tools.calls, "impact": inbox.impact()})
 
 
 def send_email(text):

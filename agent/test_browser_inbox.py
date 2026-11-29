@@ -109,3 +109,28 @@ class BrowserInboxTests(unittest.TestCase):
         self.assertIn("collection scan", turn["message"])
         self.assertEqual((turn["previous_booking"], turn["bookings"]), (booked["reference"], 1))
         self.assertNotIn("carrier.book_once", [call["tool"] for call in turn["calls"]])
+
+    def test_model_comparison_starts_from_the_same_return(self):
+        inbox = LiveInbox(self.reader, "first")
+        offer = inbox.respond("I waited on my porch all day with the parcel still beside me.")
+        self.assertEqual(offer["state"], "OFFERED")
+        self.assertEqual(offer["comparison"]["state"], "NEEDS_CLARIFICATION")
+        self.assertFalse(offer["impact"]["resolved"])
+        changed = inbox.respond("That entry phone belongs to the flat where I used to live.")
+        self.assertEqual(changed["state"], "HUMAN_REVIEW")
+        self.assertEqual(changed["comparison"]["state"], "OFFERED")
+        self.assertEqual(changed["impact"]["handoffs"], 1)
+        self.assertFalse(changed["offer"])
+        self.assertNotIn("carrier.available_slots", [c["tool"] for c in changed["calls"]])
+        self.assertEqual(inbox.respond("Thursday please")["impact"]["bookings"], 0)
+
+    def test_case_outcome_after_a_follow_up(self):
+        inbox = LiveInbox(self.reader)
+        booked = inbox.respond("Thursday please")
+        self.assertIsNone(booked["comparison"])
+        self.assertEqual(booked["impact"], {"bookings": 1, "handoffs": 0, "notified": True,
+                                             "resolved": True, "scan": False})
+        self.assertEqual(inbox.respond("Thanks!")["impact"], booked["impact"])
+        changed = inbox.respond("Actually can you move it to Wednesday?")
+        self.assertEqual(changed["impact"], {"bookings": 1, "handoffs": 1, "notified": True,
+                                              "resolved": False, "scan": False})

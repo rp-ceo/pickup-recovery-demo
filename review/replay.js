@@ -157,7 +157,6 @@ function controls() {
   const total = events().length - activeNode().events.length + longest(path.at(-1));
   by('progress').style.width = (100*(position+1)/total)+'%';
   by('fork').hidden = !fork();
-  by('free-reply').hidden = !fork() || !['recovery','carrier-alert'].includes(key);
   by('choices').replaceChildren();
   if (fork()) {
     by('prompt').textContent = activeNode().prompt;
@@ -223,16 +222,15 @@ function choose(next) {
 }
 function openCase() {
   const route = location.hash.substring(1);
-  const live = route === 'live';
+  const live = ['', 'recovery', 'live', 'carrier-alert', 'dispute'].includes(route);
   by('story-desk').hidden = live;
   by('live-desk').hidden = !live;
   by('history').hidden = by('about').hidden = live;
-  for (const id of ['before-link','recovery-link','live-link']) by(id).removeAttribute('aria-current');
+  by('return-live').hidden = live;
   if (live) {
-    stop();
-    by('live-link').setAttribute('aria-current','page');
+    stop(); key = route || 'recovery';
     by('announce').textContent = '';
-    liveInbox.open();
+    liveInbox.open(route === 'carrier-alert' ? 'offered' : route === 'dispute' ? 'dispute' : 'first');
     return;
   }
   key = Object.hasOwn(stories,route) ? route : route === 'before-visit' ? 'before-visit/entrance' : 'recovery';
@@ -240,7 +238,6 @@ function openCase() {
   path = ['start']; position = 0; resumeOnClose = false;
   by('case-title').textContent = story().title;
   by('case-group').textContent = story().group;
-  by(key.startsWith('before-visit/') ? 'before-link' : 'recovery-link').setAttribute('aria-current','page');
   by('announce').textContent = '';
   renderHistory();
 }
@@ -256,7 +253,6 @@ function suspendDialog() {
   pause();
 }
 by('back').onclick = stepBack;
-by('free-reply').onclick = () => liveInbox.fromOffer();
 by('retry').onclick = () => {
   stop();
   let previous;
@@ -283,7 +279,10 @@ by('browse').onclick = () => {
   const list = by('library-list');
   list.replaceChildren();
   let heading = '';
-  for (const [route,story] of Object.entries(stories)) {
+  const cases = {...stories,dispute:{title:'The driver marked the shopper unavailable',group:'After a missed pickup'}};
+  const routes = ['recovery','carrier-alert','dispute',...Object.keys(stories).filter(route=>!['recovery','carrier-alert'].includes(route))];
+  for (const route of routes) {
+    const story = cases[route];
     if (heading !== story.group) {heading = story.group; list.append(node('h3','',heading));}
     const button = node('button','',story.title);
     button.setAttribute('aria-current',String(route === key));

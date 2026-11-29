@@ -1,191 +1,224 @@
 const liveInbox = (() => {
   const get = id => document.getElementById('live-' + id);
-  const form = get('form'), input = get('input'), setup = get('setup'), answer = get('answer');
+  const form = get('form'), input = get('input'), thread = get('thread');
+  let activeWindows = [];
+  const opening = 'I waited on my porch all day with the parcel still beside me.';
   const readings = {
-    pickup:'A collection may have been missed.', address_change:'The pickup address may have changed.',
-    already_collected:'The parcel may already have left the shopper.', slot_choice:'The shopper is discussing an offered time.',
+    pickup:'The shopper is reporting a missed collection.',
+    address_change:'The shopper may be describing an old or incorrect address.',
+    already_collected:'The parcel may already have been handed over.',
     visit_dispute:'The shopper disputes the driver’s account of the visit.',
-    time_question:'The shopper is asking about pickup times.', repeat_miss:'The shopper reports repeated missed visits.',
-    courier_en_route:'The shopper says the courier is still coming.', money:'There may be a fee or compensation question.',
-    withdraw_return:'The shopper may no longer want to return the item.', parcel_unavailable:'The parcel may be unavailable.',
-    human:'The shopper appears to be asking for a person.', other:'This may be about something outside pickup recovery.',
-    unknown:'The model could not identify a clear request.'
+    repeat_miss:'The shopper may have experienced several missed visits.',
+    courier_en_route:'The courier may still be on the way.',
+    money:'The shopper is asking about money.', human:'The shopper wants a person.',
+    withdraw_return:'The shopper may want to keep the item.',
+    parcel_unavailable:'The parcel may be unavailable for collection.',
+    slot_choice:'The shopper is discussing a pickup window.',
+    time_question:'The shopper may be asking about a time.'
   };
-  const states = {
-    RESOLVED:'Booking confirmed', HUMAN_REVIEW:'Booking on hold', OFFERED:'Pickup times offered',
-    NEEDS_CLARIFICATION:'Clarification needed', CHECK_POSSESSION:'Check who has the parcel',
-    RETURN_WITHDRAWN:'Return withdrawn', BOOKING_QUESTION:'Question about an existing booking',
-    NEEDS_SLOT_CHOICE:'Choose an available time', WAITING_CARRIER:'Waiting for the carrier'
+  const outcomes = {
+    OFFERED:'Offered pickup times', RESOLVED:'Confirmed the pickup', HUMAN_REVIEW:'Sent to a person',
+    NEEDS_CLARIFICATION:'Asked for clarification', CHECK_POSSESSION:'Checking who has the parcel',
+    RETURN_WITHDRAWN:'Closed the return offer', BOOKING_QUESTION:'Checking the existing visit',
+    NEEDS_SLOT_CHOICE:'Asked for a new choice', WAITING_CARRIER:'Waiting for the carrier'
   };
-  const contexts = {
-    offered:'The first pickup was missed. The store covers a replacement. Reply to the offer below.',
-    first:'The shopper still has the parcel. The carrier recorded a missed visit. Send the first email.',
-    dispute:'The carrier recorded an attempted visit. Write from the shopper’s side.'
+  const holds = {
+    'Shopper reports address change':'The driver might go to the wrong address. Support must verify it before booking.',
+    'Shopper marked unavailable':'The driver marked the shopper unavailable. Support must check the two accounts.',
+    'Verify collection':'The collection scan needs checking before another driver is sent.',
+    'Payment question':'The merchant must review the charge before the case can proceed.'
   };
-  let worker, timer, ready = false, busy = false, lastTurn, draft;
-  function el(tag, text) {
-    const item = document.createElement(tag); item.textContent = text; return item;
+  let worker, timeout, session = 0, setup, ready = false, busy = false, ticket = 0, impact, pending;
+  function make(tag, text, cls) {
+    const item = document.createElement(tag);
+    if (text !== undefined) item.textContent = text;
+    if (cls) item.className = cls;
+    return item;
   }
-  function checks(calls) {
-    const items = new Set();
-    for (const {tool,result} of calls) {
-      switch (tool) {
-        case 'carrier.lookup': items.add('Carrier visit record · ' + String(result).replaceAll('_',' ')); break;
-        case 'merchant.check_rebooking_permission':
-          items.add(result.approved && result.shopper_fee_cents === 0 ? 'Repeat pickup approved · no shopper fee' : 'Merchant terms checked'); break;
-        case 'carrier.available_slots': items.add('Available windows · ' + Object.values(result).join(' / ')); break;
-        case 'carrier.book_once': items.add('Booking request · ' + result); break;
-        case 'support.check_booking_receipt': items.add('Existing booking · ' + result); break;
-        case 'support.handoff': items.add('Case assigned to ' + result); break;
-        case 'support.notify': items.add('Shopper notification · ' + result); break;
-      }
-    }
-    return [...items];
-  }
-  function draw(data, email) {
-    const prior = get('history');
-    if (lastTurn) {
-      const row = el('p',lastTurn.email + ' — ' + lastTurn.message);
-      prior.querySelector('div').prepend(row);
-      prior.hidden = false;
-    }
-    lastTurn = {email, message:data.message};
-    const state = states[data.state] || data.state.toLowerCase().replaceAll('_',' ');
-    const windows = Object.values(data.offer);
-    get('context').textContent = data.reference && data.review ? 'Existing booking · ' + data.window + '. Support is checking the change.'
-      : windows.length ? 'Current offer · ' + windows.join(' or ') + '.'
-      : data.review ? 'Support is reviewing this return. New bookings are paused.'
-      : data.reference ? 'Current booking · ' + data.window + ' · ' + data.reference
-      : 'This conversation is open. You can follow up on the agent’s last reply.';
-    const bookedNow = data.calls.some(call => call.tool === 'carrier.book_once') && data.reference;
-    const existing = Boolean(data.previous_booking);
-    let title = state;
-    if (data.state === 'OFFERED' && data.had_offer) title = 'Offer still open';
-    if (data.state === 'RESOLVED' && existing) title = 'Existing booking checked';
-    if (data.review && existing) title = 'Change on hold';
-    const header = el('h3',title);
-    const count = el('span',data.bookings + (data.bookings === 1 ? ' simulated booking' : ' simulated bookings'));
-    const heading = el('div',''); heading.className = 'live-outcome'; heading.append(header,count);
-    const quoted = el('blockquote',email);
-    const method = el('p',data.method); method.className = 'live-method';
-    const checklist = el('ul','');
-    for (const check of checks(data.calls)) checklist.append(el('li',check));
-    if (!checklist.children.length) {
-      checklist.append(el('li',data.calls.length ? 'See the tool results below.' : 'No carrier or support call was needed for this reply.'));
-    }
-    const offerReasons = {
-      conditional:'The shopper asked for a particular time. The carrier only offers full windows.',
-      attempts:'The agent checked the carrier’s recorded misses. Asking about a visit does not authorise a booking.',
-      cost:'The shopper asked about price. The merchant approved a free repeat visit. A time still needs to be chosen.',
-      offered_only:'The booking check found no replacement. The shopper asked about an option.',
-      paused:'The shopper asked to wait. They can still choose a time later.',
-      conflicting_choice:'The selected option falls on the day the shopper ruled out. The agent asked which window to use.',
-      alternatives:'The shopper ruled out a day. They still need to accept another window.',
-      unavailable_day:'The requested day is outside the carrier’s current offer.',
-      earliest:'The shopper asked which window starts first. They can book it by replying.',
-      times:'The shopper asked about a window. The agent showed the hours and waited for consent.'
-    };
-    const holds = {
-      'Shopper marked unavailable':'The carrier marked the shopper unavailable. Support will compare the two accounts before another pickup.',
-      'Verify collection':'It is unclear who has the parcel. Support will verify the collection scan before arranging a visit.',
-      'Shopper reports collection':'The parcel may already have been collected. Support will check the scan before sending another driver.',
-      'Shopper reports address change':'The current address may be wrong. Support will verify it before offering times at that address.',
-      'Payment question':'The shopper raised a payment issue. The merchant must review it before the agent can proceed.',
-      'Compensation requested':'Only the merchant can approve compensation.'
-    };
-    let reason = holds[data.reason] || data.review || data.message;
-    if (bookedNow) reason = 'The reply selected ' + data.window + '. The store covers the visit, and the carrier accepted the booking.';
-    else if (existing && data.review) reason = 'Reference ' + data.reference + ' already exists. ' + data.review;
-    else if (existing && data.state === 'RESOLVED') reason = 'The agent checked the existing visit ' + data.reference + '. It did not request another pickup.';
-    else if (data.state === 'OFFERED') reason = !data.had_offer
-      ? 'The carrier reported a missed visit and the store covers a repeat. The agent offered times for the shopper to choose.'
-      : offerReasons[data.answer] || 'The reply did not select one available window clearly enough to book.';
-    const reading = data.used_model ? readings[data.reading] :
-      (data.reading === 'unknown' ? 'No clear model reading.' : 'Model suggestion: ' + readings[data.reading]);
-    const role = data.used_model ? data.method + ' The carrier record and pickup rules determine the action.'
-      : bookedNow ? 'The booking rules matched the shopper’s wording to option ' + data.selected + '. The model did not authorise a booking.'
-      : 'The decision did not rely on the model’s suggestion. ' + data.method;
-    method.textContent = role;
-    answer.replaceChildren(heading,quoted,el('h4','Why this decision'),el('p',reason),
-      el('h4','Reply to the shopper'),el('p',data.message),el('h4','AI reading'),el('p',reading),method,
-      el('h4','What the agent checked'),checklist);
-    if (data.calls.length) {
-      const details = el('details','');
-      details.append(el('summary','Inspect simulated tool calls (' + data.calls.length + ')'),
-        el('pre',JSON.stringify(data.calls,null,2)));
-      answer.append(details);
-    }
+  function message(who, text) {
+    const row = make('li',undefined,who === 'Pickup agent' ? 'entry out arrive' : 'entry arrive');
+    row.append(make('span',who,'by'),make('div',text,'bubble'));
+    thread.append(row);
+    thread.scrollTop = thread.scrollHeight;
+    return row;
   }
   function sync() {
     get('send').disabled = !ready || busy || !input.value.trim();
-    setup.disabled = busy || Boolean(lastTurn);
-    get('reset').hidden = !lastTurn;
-    get('reset').disabled = busy;
-    input.readOnly = busy && ready;
+    [...activeWindows, ...get('choices').querySelectorAll('button')].forEach(b => { b.disabled = !ready || busy; });
   }
-  function failed() {
-    clearTimeout(timer);
-    worker?.terminate(); worker = null; ready = busy = false;
-    get('status').textContent = 'The live session stopped. Check your connection and start a fresh case. Your unsent text is kept.';
-    get('retry').hidden = false;
+  function choices(offer) {
+    const list = get('choices');
+    list.replaceChildren();
+    if (!Object.keys(offer).length) return;
+    const add = (label, email) => {
+      const b = make('button',label); b.type = 'button'; b.title = email;
+      b.onclick = () => send(email); list.append(b);
+    };
+    add('Flag the old address','That entry phone belongs to the flat where I used to live.');
+  }
+  function estimate() {
+    const m = get('minutes').valueAsNumber, rate = get('rate').valueAsNumber;
+    const eligible = impact?.resolved && impact.notified && impact.bookings === 1 && !impact.handoffs;
+    let text = 'No handling-time credit while the case is open or needs staff.';
+    if (![m,rate].every(n => Number.isFinite(n) && n >= 0) || !Number.isFinite(m * rate))
+      text = 'Enter a valid, non-negative time and hourly rate.';
+    else if (eligible)
+      text = 'Illustrative capacity for this return: ' + m + ' min · ' +
+        new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR'}).format(m * rate / 60) + '.';
+    get('value').textContent = text;
+  }
+  function showImpact(value) {
+    impact = value;
+    const parts = [value.bookings + (value.bookings === 1 ? ' booking' : ' bookings'),
+      value.handoffs + (value.handoffs === 1 ? ' handoff' : ' handoffs')];
+    if (value.notified) parts.push('confirmation delivered');
+    parts.push(value.scan ? 'collection scan received' : 'no collection scan');
+    get('impact').textContent = parts.join(' · ');
+    estimate();
+  }
+  function evidence(data) {
+    const checks = new Map();
+    for (const {tool,result} of data.calls) {
+      if (tool === 'carrier.lookup') checks.set(tool,'Carrier visit: ' + String(result).replaceAll('_',' '));
+      if (tool === 'merchant.check_rebooking_permission') checks.set(tool,
+        result.approved && result.shopper_fee_cents === 0 ? 'Store covers the repeat visit' : 'Checked the merchant’s terms');
+      if (tool === 'carrier.available_slots') checks.set(tool, Object.keys(result).length + ' carrier windows available');
+      if (tool === 'support.check_booking_receipt') checks.set(tool, result === 'none' ? 'No existing booking' : 'Checked existing booking');
+      if (tool === 'carrier.book_once') checks.set(tool,'Carrier booking: ' + result);
+      if (tool === 'support.notify') checks.set(tool,'Confirmation delivered');
+      if (tool === 'support.handoff') checks.set(tool,'Assigned to ' + result);
+    }
+    return [...checks.values()];
+  }
+  function decision(data, submitter) {
+    thread.querySelectorAll('.decision-link').forEach(link=>link.setAttribute('aria-pressed',String(link === submitter)));
+    const trace = get('trace');
+    const line = (label,text) => {
+      const item = make('div',undefined,'decision-step');
+      item.append(make('h4',label),make('p',text)); trace.append(item);
+    };
+    trace.replaceChildren();
+    const booked = data.state === 'RESOLVED' && data.calls.some(c=>c.tool === 'carrier.book_once');
+    let title = outcomes[data.state] || data.state.toLowerCase().replaceAll('_',' ');
+    if (data.state === 'OFFERED' && data.had_offer) title = 'Kept the offer open';
+    if (data.state === 'RESOLVED' && data.previous_booking) title = 'Checked the existing booking';
+    document.getElementById('decision-title').textContent = title;
+    if (data.used_model) line('AI interpretation',readings[data.reading] || data.reading.replaceAll('_',' '));
+    else if (data.selected) line('Shopper’s choice','The reply matched option ' + data.selected + ' in this offer.');
+    else line('How the reply was read',data.method || 'A carrier event opened the case.');
+    const facts = evidence(data);
+    if (facts.length) line('What the agent checked',facts.join(' · '));
+    let reason = data.review || data.message;
+    if (booked) reason = 'The shopper chose an available window. The carrier accepted it and the shopper received the reference.';
+    else if (data.review) reason = holds[data.reason] || data.review;
+    else if (data.state === 'OFFERED' && !data.had_offer) reason = 'A missed visit and a funded replacement are on record. The agent can offer times and wait for the shopper’s choice.';
+    else if (data.state === 'OFFERED') reason = 'There is no confirmed choice to book. The shopper can still use the offer.';
+    else if (data.state === 'RESOLVED' && data.previous_booking) reason = 'The agent checked the existing reference. No second booking was requested.';
+    line('Why this action',reason);
+    if (data.comparison) {
+      const same = data.comparison.state === data.state && data.comparison.message === data.message;
+      const box = make('div',undefined,'model-comparison');
+      const short = {NEEDS_CLARIFICATION:'The agent asks what went wrong.',OFFERED:'The pickup times remain available.'};
+      box.append(make('h4','Same email with AI switched off'),make('p',same ? 'The workflow gave the same answer.' :
+        short[data.comparison.state] || outcomes[data.comparison.state] || data.comparison.state));
+      const d = make('details'); d.append(make('summary','Read the rules-only reply'),make('p',data.comparison.message));
+      box.append(d); trace.append(box);
+    }
+    if (data.calls.length) {
+      const d = make('details'); d.append(make('summary','Inspect tool calls ('+data.calls.length+')'),
+        make('pre',JSON.stringify(data.calls,null,2))); trace.append(d);
+    }
+  }
+  function showTurn(data) {
+    activeWindows.forEach(b => { b.disabled = true; });
+    activeWindows = [];
+    const options = Object.entries(data.offer);
+    const row = message('Pickup agent',data.body);
+    if (options.length) {
+      const list = make('div',undefined,'reply-windows');
+      for (const [id,label] of options) {
+        const b = make('button',id + ' · ' + label); b.type = 'button';
+        b.onclick = () => send(data.revision > 1 ? 'Option ' + id + '/' + data.revision : 'Option ' + id + ' please.');
+        activeWindows.push(b); list.append(b);
+      }
+      row.querySelector('.bubble').append(list);
+    }
+    const mobile = get('snapshot');
+    mobile.textContent = data.used_model ? 'AI interpretation · ' + readings[data.reading] : '';
+    mobile.hidden = !data.used_model;
+    const link = make('button','See decision','decision-link');
+    link.type = 'button'; link.onclick = () => {
+      decision(data,link); document.getElementById('decision-title').scrollIntoView({block:'nearest'});
+    };
+    row.append(link); thread.scrollTop = thread.scrollHeight;
+    decision(data,link); showImpact(data.impact); choices(data.offer);
+  }
+  function progress(text) {
+    pending?.remove();
+    pending = make('li',undefined,'entry out');
+    const line = make('span',text,'indicator');
+    const dots = make('span',undefined,'dots'); dots.setAttribute('aria-hidden','true');
+    dots.append(make('i'),make('i'),make('i')); line.append(dots); pending.append(line);
+    thread.append(pending); thread.scrollTop = thread.scrollHeight;
+  }
+  function fail() {
+    clearTimeout(timeout); worker?.terminate(); worker = null;
+    ready = busy = false; pending?.remove();
+    get('failure').hidden = false; get('status').textContent = 'Live processing stopped. Restart the case or open the recording.';
     sync();
   }
   function request(type,value) {
-    busy = true; sync();
-    timer = setTimeout(failed,90000);
-    worker.postMessage({type,value});
+    busy = true; sync(); clearTimeout(timeout);
+    timeout = setTimeout(fail,90000);
+    worker.postMessage({type,value,session});
   }
-  function start() {
+  function send(email) {
+    if (!ready || busy || !email.trim()) return;
+    message('Shopper',email); progress('Reading the reply');
+    input.value = ''; get('status').textContent = 'Checking this return…';
+    request('email',email);
+  }
+  function start(next) {
+    setup = next; session++; ticket = 0; ready = busy = false; impact = undefined;
+    activeWindows = []; get('snapshot').hidden = true;
+    thread.replaceChildren(); get('trace').replaceChildren(); get('choices').replaceChildren();
+    get('impact').textContent = 'Awaiting a decision'; estimate(); get('estimate').open = false;
+    get('failure').hidden = true; input.value = '';
+    get('title').textContent = next === 'dispute' ? 'The driver marked the shopper unavailable'
+      : next === 'offered' ? 'The carrier reported a missed visit' : 'The driver never arrived';
+    document.getElementById('decision-title').textContent = 'Checking the return…';
+    if (next !== 'offered') message('Shopper',opening);
+    progress(next === 'offered' ? 'Checking the carrier alert' : 'Reading the shopper’s email');
+    if (location.protocol === 'file:') {fail(); return;}
+    get('status').textContent = 'Loading the model on this device. You can write while it loads.';
     if (!worker) {
-      try { worker = new Worker(new URL('live/worker.js?v=__LIVE_VERSION__', document.baseURI)); }
-      catch { failed(); return; }
-      worker.onerror = failed;
+      try { worker = new Worker(new URL('live/worker.js?v=__LIVE_VERSION__',document.baseURI)); }
+      catch { fail(); return; }
+      worker.onerror = fail;
       worker.onmessage = ({data}) => {
-        clearTimeout(timer);
-        if (data.type === 'error') { failed(); return; }
-        busy = false; ready = true;
-        if (data.type === 'start') {
-          const windows = Object.values(data.result);
-          get('context').textContent = contexts[setup.value] + (windows.length ? ' ' + windows.join(' or ') + '.' : '');
-          get('status').textContent = 'Ready. The model runs on this device.';
-        } else {
-          draw(data.result,draft);
-          input.value = '';
-          get('status').textContent = 'You can reply again or start a new case.';
+        if (data.session !== session) return;
+        clearTimeout(timeout);
+        if (data.type === 'error') {fail();return;}
+        if (data.type === 'start' && setup !== 'offered') {
+          request('email',opening); return;
         }
+        pending?.remove(); ready = true; busy = false;
+        const result = data.result;
+        if (data.type === 'start') {
+          showTurn({...result,state:'OFFERED',used_model:false,method:'The carrier reported a missed pickup.'});
+        } else showTurn(result);
+        ticket++;
+        get('status').textContent = 'English works best. Messages stay in this browser.';
         sync();
       };
     }
-    ready = false; lastTurn = null;
-    get('retry').hidden = true; get('history').hidden = true; get('history').open = false;
-    get('history').querySelector('div').replaceChildren();
-    answer.replaceChildren(el('h3','Agent’s decision'),el('p','Send an email to see its interpretation, the checks and the outcome.'));
-    get('context').textContent = contexts[setup.value];
-    get('status').textContent = 'Loading the model and pickup workflow. You can write your email while they load.';
-    request('start',setup.value);
+    request('start',setup);
   }
-  form.onsubmit = event => {
-    event.preventDefault();
-    if (!ready || busy || !input.value.trim()) return;
-    draft = input.value.trim();
-    get('status').textContent = 'Reading your email and checking the case…';
-    request('email',draft);
-  };
+  form.onsubmit = e => {e.preventDefault(); send(input.value.trim());};
   input.oninput = sync;
-  setup.onchange = start;
-  get('retry').onclick = start;
-  get('reset').onclick = () => { input.value = ''; start(); input.focus(); };
-  return {fromOffer() {
-    setup.value = 'offered';
-    if (worker) {
-      if (busy) { clearTimeout(timer); worker.terminate(); worker = null; }
-      input.value = ''; start();
-    }
-  }, open() {
-    if (location.protocol === 'file:') {
-      const link = el('a','Open the live inbox online ↗');
-      link.href = 'https://rp-ceo.github.io/pickup-recovery-demo/review/Pickup_Operations.html#live';
-      get('status').replaceChildren(link);
-    } else if (!worker && get('retry').hidden) start();
-  }};
+  get('online').hidden = location.protocol !== 'file:';
+  get('reset').onclick = () => start(setup);
+  get('retry').onclick = () => start(setup);
+  get('rate').oninput = get('minutes').oninput = estimate;
+  return {open(next) { if (setup !== next || (!worker && !ticket)) start(next); }};
 })();

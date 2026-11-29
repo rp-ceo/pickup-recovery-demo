@@ -2,9 +2,11 @@
 
 The shopper still has the parcel and has to ask the store what to do. After a verified miss, send the shopper new pickup options before they need to contact support. An email reply or a link can select an eligible replacement. If the carrier cannot confirm the visit, keep the request open and tell the shopper who will check it.
 
-[Open the agent’s desk](https://rp-ceo.github.io/pickup-recovery-demo/review/Pickup_Operations.html) and press **Play story**. The blue panel pairs the shopper’s words with a recorded model reading and the outcome for that email with the model switched off. The dark panel follows the pickup agent as it checks records and acts. Choose a time to see a confirmed booking. Select **Try the other reply** and send the message about the buzzer to see why the agent pauses the booking. **Inspect** opens the supporting record. **Case history** lists the tool calls.
+[Open the missed-pickup conversation](https://rp-ceo.github.io/pickup-recovery-demo/review/Pickup_Operations.html). The first email arrives from a shopper who waited at home with their parcel. A compact English model interprets their message on the visitor’s device. The workflow checks a simulated carrier record and the store’s terms, then offers available windows. Choose a window, write a reply or tell the agent the entry phone belongs to an old flat. The same conversation continues through booking or handoff.
 
-[Write to the live pickup agent](https://rp-ceo.github.io/pickup-recovery-demo/review/Pickup_Operations.html#live). Type an email, inspect the model’s reading and the simulated tool calls, then continue the same conversation. Start a new case to compare another reply. The browser downloads a compact English sentence encoder and Python on first use. The email is processed on the visitor’s device. The live inbox uses the same booking policy as the Python demo. The recorded stories use Qwen, while live browser inference uses [MinishLab’s Potion Base 8M](https://huggingface.co/minishlab/potion-base-8M). Unclear readings can lead to a clarification. A model suggestion alone cannot select a pickup slot.
+The decision beside each reply shows the interpretation, tool results and action. When the workflow uses the model’s reading, it also runs the same email through a separate copy of the case with the model switched off. This comparison cannot change the live case. **Case outcome** counts bookings and handoffs for the current return and shows whether a confirmation or a collection scan exists. The optional estimate uses editable assumptions about one staffed contact.
+
+The live case uses [MinishLab’s Potion Base 8M](https://huggingface.co/minishlab/potion-base-8M) in the browser. The additional recorded stories are under **Other cases**. Their model readings were recorded with Qwen. Both use the project's Python pickup rules.
 
 To try your own message from the project folder, run:
 
@@ -108,7 +110,7 @@ Case reports count incoming emails, slot selections, shoppers seeking help, repe
 
 ## Run it locally
 
-To see the replay, extract the ZIP and open `review/Pickup_Operations.html` in a browser. To try your own messages, use Python 3.9 or newer. Open a terminal in the extracted project folder and install the time-zone data first.
+To see the replay, extract the ZIP and open `review/Pickup_Operations.html` in a browser and select **Watch the recorded case**. To try your own messages, use Python 3.9 or newer. Open a terminal in the extracted project folder and install the time-zone data first.
 
 **Windows (PowerShell)**
 

@@ -34,14 +34,14 @@
 <div class="shell">
   <header class="mast">
     <a class="brand" href="#recovery"><span class="brand-mark"><svg class="icon"><use href="#i-return"/></svg></span>Pickup operations</a>
-    <button id="browse" type="button" aria-haspopup="dialog"><svg class="icon"><use href="#i-grid"/></svg>Choose a story</button>
+    <button id="browse" type="button" aria-haspopup="dialog"><svg class="icon"><use href="#i-grid"/></svg>Other cases</button>
   </header>
   <main>
     <div class="intro">
-      <div><h1>Missed return <em>pickups</em></h1><p>Watch the pickup agent read an email, check the carrier and decide what to do.</p></div>
-      <div class="view-switch" role="navigation" aria-label="Pickup workflow"><a id="recovery-link" href="#recovery">After a miss</a><a id="before-link" href="#before-visit/entrance">Before a pickup</a><a id="live-link" href="#live">Write your own reply</a></div>
+      <div><h1>Missed return <em>pickups</em></h1><p>See how the agent handles a missed collection. You can reply as the shopper.</p></div>
+
     </div>
-    <section class="desk" id="story-desk" aria-labelledby="case-title">
+    <section hidden class="desk" id="story-desk" aria-labelledby="case-title">
       <header class="case-head"><div><p class="eyebrow" id="case-group"></p><h2 id="case-title"></h2></div><span class="sim">Simulated case</span></header>
       <section id="desk-lane" class="work" aria-label="Pickup agent’s desk">
         <div id="ai-reading" hidden>
@@ -55,33 +55,45 @@
         <section class="lane" id="shopper-lane" aria-labelledby="shopper-title"><div class="lane-head"><span class="badge"><svg class="icon"><use href="#i-mail"/></svg></span><div><h3 id="shopper-title">Shopper conversation</h3><p>Email &amp; booking link</p></div></div><div class="thread" id="shopper-thread" tabindex="0" aria-label="Shopper email history"><ol id="shopper-feed"></ol><p class="empty">No shopper email yet.</p><div id="shopper-pending" hidden></div></div></section>
         <section class="lane" id="carrier-lane" aria-labelledby="carrier-title"><div class="lane-head"><span class="badge"><svg class="icon"><use href="#i-truck"/></svg></span><div><h3 id="carrier-title">Carrier channel</h3><p>Dispatch, requests and carrier records</p></div></div><div class="thread" id="carrier-thread" tabindex="0" aria-label="Carrier activity history"><ol id="carrier-feed"></ol><p class="empty">No carrier update yet.</p><div id="carrier-pending" hidden></div></div></section>
       </div>
-      <div id="fork" hidden><p id="prompt"></p><div id="choices"></div><a id="free-reply" href="#live" hidden>Write your own reply instead ↗</a></div>
+      <div id="fork" hidden><p id="prompt"></p><div id="choices"></div></div>
       <div class="controls">
         <div class="meter"><span id="progress-label"></span><div class="track"><span id="progress"></span></div></div>
         <div class="playback"><button id="retry" type="button" hidden>Try the other reply</button><button id="back" aria-label="Previous event" title="Previous event"><svg class="icon"><use href="#i-back"/></svg></button><button id="play"></button><button id="next" aria-label="Play one event" title="Play one event"><svg class="icon"><use href="#i-arrow"/></svg></button></div>
       </div>
     </section>
-    <section id="live-desk" class="desk" aria-labelledby="live-title" hidden>
-      <header class="case-head"><div><p class="eyebrow">Live inbox</p><h2 id="live-title">Write to the pickup agent</h2></div><span class="sim">Simulated carrier</span></header>
+    <section id="live-desk" class="desk" aria-labelledby="live-title">
+      <header class="case-head"><div><p class="eyebrow">Home collection</p><h2 id="live-title">The driver never arrived</h2></div><span class="sim">Simulated return</span></header>
+      <p id="live-snapshot" hidden></p>
       <div class="inbox-grid">
-        <form id="live-form">
-          <label for="live-setup">Start with</label>
-          <select id="live-setup"><option value="offered">Two pickup times already offered</option><option value="first">The shopper writes first</option><option value="dispute">The driver marked the shopper unavailable</option></select>
-          <p id="live-context"></p>
-          <label for="live-input">Your shopper email</label>
-          <textarea id="live-input" maxlength="1200" rows="4" placeholder="Write what you would say to the store…" required></textarea>
-          <div class="live-buttons"><button type="submit" id="live-send" disabled>Send email</button><button type="button" id="live-reset" hidden>New case</button></div>
-          <p id="live-status" role="status"></p>
-          <button type="button" id="live-retry" hidden>Start a fresh case</button>
-        </form>
-        <div id="live-answer" aria-live="polite"><h3>Agent’s decision</h3><p>Send an email to see how the model reads it and what the pickup agent checks.</p></div>
+        <section class="conversation" aria-labelledby="conversation-title">
+          <div class="conversation-head"><h3 id="conversation-title">Shopper conversation</h3><button id="live-reset" type="button">Restart case</button></div>
+          <ol id="live-thread" tabindex="0" aria-label="Shopper and agent messages"></ol>
+          <form id="live-form">
+            <label for="live-input">Reply as the shopper</label>
+            <div id="live-choices"></div>
+            <div class="composer"><textarea id="live-input" maxlength="1200" rows="2" placeholder="Write your own message…" required></textarea><button id="live-send" type="submit" disabled>Send</button></div>
+            <p id="live-status" role="status">Opening the case…</p>
+            <div id="live-failure" hidden><button id="live-retry" type="button">Retry live case</button> · <a href="#recording">Watch the recorded case</a> <a id="live-online" href="https://rp-ceo.github.io/pickup-recovery-demo/review/Pickup_Operations.html" hidden>Open live demo online ↗</a></div>
+          </form>
+        </section>
+        <section id="live-answer" aria-live="polite" aria-labelledby="decision-title">
+          <p class="eyebrow">Agent’s decision</p><h3 id="decision-title">Reading the shopper’s email…</h3>
+          <div id="live-trace"></div>
+        </section>
       </div>
-      <details id="live-history" hidden><summary>Earlier emails</summary><div></div></details>
-      <p class="live-note">English works best. Your text stays in this browser. Bookings and support handoffs are simulated.</p>
+      <div class="case-impact">
+        <div class="impact-line"><h3>Case outcome</h3><p id="live-impact">Awaiting a decision</p></div>
+        <details id="live-estimate"><summary>Estimate handling time and cost</summary>
+          <p>Assume one completed, unassisted rebooking replaces one staffed contact. Change the assumptions to match a merchant.</p>
+          <div class="rates"><label>Minutes per contact <input id="live-minutes" type="number" min="0" step="any" value="10"></label>
+          <label>Staff cost per hour (€) <input id="live-rate" type="number" min="0" step="any" value="24"></label></div>
+          <p id="live-value" aria-live="polite"></p><p>If the shopper would have used the link unaided, the extra staff time saved by reading this email is zero. A pilot must measure actual contacts, costs and collection scans.</p>
+        </details>
+      </div>
     </section>
     <p id="announce" class="sr-only" aria-live="polite" aria-atomic="true"></p>
   </main>
-  <footer><span>Roman Petrov</span><div><button id="history">Case history</button><a href="https://github.com/rp-ceo/pickup-recovery-demo/tree/main/review/local_inbox">Try your own email locally ↗</a><a href="https://github.com/rp-ceo/pickup-recovery-demo">Source ↗</a><button id="about">About the replay</button></div></footer>
+  <footer><span>Roman Petrov</span><div><button id="history">Case history</button><a id="return-live" href="#recovery" hidden>Back to live case</a><a href="https://github.com/rp-ceo/pickup-recovery-demo">Source ↗</a><button id="about">About the replay</button></div></footer>
 </div>
 <dialog id="library" aria-labelledby="library-title"><div class="dialog-head"><h2 id="library-title">Choose a story</h2><button type="button" class="close" aria-label="Close stories">×</button></div><div id="library-list"></div></dialog>
 <dialog id="inspection" aria-labelledby="inspection-title"><div class="dialog-head"><h2 id="inspection-title"></h2><button type="button" class="close" aria-label="Close details">×</button></div><div id="inspection-body"></div></dialog>
