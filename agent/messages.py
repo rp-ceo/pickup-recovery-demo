@@ -162,9 +162,13 @@ MESSAGES = {
         "Support will check which parcel was collected before arranging another visit.",
         "Soporte comprobará qué paquete se ha recogido antes de programar otra visita.",
     ),
+    "Verify collection": (
+        "I'll check the collection scan with the carrier before arranging another visit. I'll leave rebooking on hold.",
+        "Comprobaré el escaneo con el transportista antes de programar otra visita. Dejaré en pausa la nueva reserva.",
+    ),
     "Shopper reports collection": (
-        "Thanks for letting us know you handed over the parcel. Support will check the carrier scan.",
-        "Gracias por avisarnos de que entregaste el paquete. Soporte comprobará el escaneo con el transportista.",
+        "Support will check the carrier scan before arranging another pickup.",
+        "Soporte comprobará si ya se entregó el paquete antes de programar otra recogida.",
     ),
     "Missing shopper details": (
         "We still need more detail to understand your request.",
@@ -200,9 +204,9 @@ MESSAGES = {
         "visitas.",
     ),
     "Repeated shopper misses": (
-        "I'm sorry you've had to wait more than once. Support will check the visits with the carrier and "
+        "Support will check the number of missed visits with the carrier and "
         "update you here.",
-        "Siento que hayas tenido que esperar varias veces. Soporte comprobará las visitas con el transportista y "
+        "Soporte comprobará el número de visitas con el transportista y "
         "te escribirá por aquí.",
     ),
     "Shopper marked unavailable": (
@@ -400,9 +404,24 @@ def answer_offer(case, choice):
     spanish = case.language == "es"
     labels = [window_label(case.offered[slot], case.language) for slot in choice.windows if slot in case.offered]
     options = " / ".join(labels)
+    if choice.answer == "conflicting_choice":
+        return ("Has elegido y descartado la misma franja. ¿Qué horario prefieres?" if spanish else
+                "You selected a window you also ruled out. Which window should I use?")
+    if choice.answer == "attempts":
+        return ("El transportista registra una recogida fallida para esta devolución." if spanish else
+                "The carrier has recorded one missed pickup for this return.")
+    if choice.answer == "cost":
+        return ("La tienda cubre estas franjas. No tendrás que pagar por esta recogida." if spanish else
+                "The store covers the offered pickup. There is no charge to you for this pickup.")
+    if choice.answer == "offered_only":
+        return ("Es una opción disponible. Todavía no hay una nueva reserva." if spanish else
+                "That is an available option. No replacement pickup has been booked yet.")
+    if choice.answer == "paused":
+        return ("Esperaré a que elijas una franja. Aún no hay una reserva." if spanish else
+                "I'll wait for you to choose. No replacement pickup has been booked.")
     if choice.answer == "conditional":
         return ("Solo podemos confirmar la franja completa. No podemos garantizar una hora concreta dentro de ella." if spanish else
-                "The carrier can only confirm the full window. We can't guarantee a narrower time within it.")
+                "The carrier only offers the windows below. I can't promise a narrower or later time.")
     if choice.answer == "unavailable_day":
         return ("Ese día no está entre las opciones del transportista." if spanish else
                 "The carrier hasn't offered that day. These are the available windows.")

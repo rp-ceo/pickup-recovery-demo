@@ -11,6 +11,7 @@ EXAMPLES = {
         "The parcel is still by my front door after the collection window.",
         "The driver missed my return collection.",
         "My box is still here and the appointment has passed.",
+        "I was home waiting with the package all day. It is still sitting beside me.",
     ),
     "address_change": (
         "That buzzer belongs to my previous flat.",

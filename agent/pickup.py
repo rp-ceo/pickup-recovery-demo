@@ -6,7 +6,8 @@ from carrier import IncompleteCarrierRecord, LostAcknowledgement
 from choices import DISPUTED_BOOKING, Reply, plain, asks_booking_details, can_read_booking, change_after_booking, is_acknowledgement
 from choices import read_choice, requested_day
 from email_reply import current_reply
-from intent import CONFIRM_RETURN, PICKUP_PRICING, booking_concern, explicit_intent, read_intent, unclear_custody
+from intent import CONFIRM_RETURN, PICKUP_PRICING, REPORTED_SCAN, SCAN_QUESTION, asks_scan
+from intent import booking_concern, explicit_intent, read_intent, unclear_custody
 from messages import SPANISH, answer_offer, checking_carrier, confirmed, language_help, offer_message
 from messages import reply_language, shopper_message, simple_foreign_reply
 from states import State
@@ -325,7 +326,8 @@ def after_confirmation(case, tools, message, new_message, new_request, classify)
         if case.email_expired(tools.now):
             return handoff(case, tools, "Existing visit", "Follow up on the open booking question.", window=case.accepted_window)
         return case.reply(State.BOOKING_QUESTION, case.last_reply)
-    detail_question = new_request and asks_booking_details(message)
+    scan_question = new_request and asks_scan(message)
+    detail_question = new_request and (asks_booking_details(message) or scan_question)
     intent = None
     if new_request and not detail_question:
         intent = classify(message)
@@ -341,7 +343,7 @@ def after_confirmation(case, tools, message, new_message, new_request, classify)
                            "Check the current booking and its confirmation before replying to the shopper.")
         if case.collection_scan_observed_at is not None:
             return case.reply(State.RESOLVED, shopper_message(case, "Collection on record"))
-        if case.accepted_end and tools.now >= datetime.fromisoformat(case.accepted_end):
+        if scan_question or (case.accepted_end and tools.now >= datetime.fromisoformat(case.accepted_end)):
             return case.reply(State.RESOLVED, shopper_message(case, "No collection scan", window=case.accepted_window))
         if new_message and is_acknowledgement(case, message):
             return case.reply(State.RESOLVED, shopper_message(case, "Thanks") + " " + confirmed(case, booking))
@@ -412,6 +414,10 @@ def check_request(case, tools, message, intent):
 
 
 def check_exceptions(case, tools, message, intent, record):
+    if REPORTED_SCAN.search(message) or (case.offered and SCAN_QUESTION.search(message) and "?" in message):
+        case.support_reviewing_visit = True
+        return handoff(case, tools, "Verify collection",
+                       "Compare the tracking scan with the carrier visit record and ask who has the parcel before rebooking.")
     if intent == "already_collected":
         case.support_reviewing_visit = True
         return handoff(case, tools, "Shopper reports collection",
@@ -450,6 +456,8 @@ def check_exceptions(case, tools, message, intent, record):
                        "the shopper.",
                        count=record["misses"])
     if intent == "repeat_miss":
+        if record["status"] == "customer_unavailable" and explicit_intent(message) != "repeat_miss":
+            return check_visit(case, tools, record)
         case.support_reviewing_visit = True
         return handoff(case, tools, "Repeated shopper misses",
                        "Verify the reported multiple attempts with the carrier and agree the next step "
@@ -537,14 +545,18 @@ def decide(case, tools, message, selected_slot, offer_number, replay, classify):
         message, selected_slot, offer_number, new_request = "", None, None, False
     language = reply_language(message)
     choice = Reply() if language else read_choice(case, message)
-    reader = read_intent if choice.discusses_offer or not new_request or asks_booking_details(message) else classify
+    offer_read = choice.slot or (choice.discusses_offer and choice.answer not in {"times", "earliest", "unavailable_day", "conditional"})
+    reader = read_intent if offer_read or not new_request or asks_booking_details(message) else classify
     intent = ("unknown" if language else reader(message)) if message else None
     if intent in {"withdraw_return", "parcel_unavailable"}:
         if intent == "withdraw_return" and explicit_intent(message) == "withdraw_return":
             return case.reply(State.RETURN_WITHDRAWN, shopper_message(case, "Return withdrawn"))
         case.waiting_since = tools.now
         return case.reply(State.CHECK_POSSESSION, shopper_message(case, "Check possession"))
-    if case.offered and intent in {"unknown", "other", "pickup", "complaint"} and PICKUP_PRICING.search(message):
+    scoped_decline = intent == "cancel" and (choice.slot or choice.answer in {"paused", "alternatives", "conflicting_choice"})
+    if case.offered and (choice.answer == "cost" or scoped_decline):
+        intent = "pickup"
+    if case.offered and choice.answer != "cost" and intent in {"unknown", "other", "pickup", "complaint"} and PICKUP_PRICING.search(message):
         intent = "money"
     reply = check_request(case, tools, message, intent)
     if reply is not None:
@@ -559,7 +571,7 @@ def decide(case, tools, message, selected_slot, offer_number, replay, classify):
         return exception
     conflicting_button = selected_slot is not None and choice.slot != selected_slot
     unfamiliar_change = language and not simple_foreign_reply(message, language)
-    if case.offered and new_request and (conflicting_button or booking_concern(message) or unfamiliar_change):
+    if case.offered and new_request and (conflicting_button or (booking_concern(message) and choice.answer != "paused") or unfamiliar_change):
         return handoff(case, tools, "Offer withdrawn",
                        "Check the latest message and carrier evidence before issuing a fresh offer.")
     if case.offered and new_request and not choice.slot and unclear_custody(message):

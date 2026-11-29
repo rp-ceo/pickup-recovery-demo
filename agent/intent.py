@@ -3,6 +3,7 @@ import math
 import re
 from collections import Counter
 
+from choices import ADDRESS_OK
 from messages import SPANISH, plain_spanish
 
 
@@ -77,6 +78,18 @@ ALREADY_COLLECTED = re.compile(r"\b(?:" + "|".join(COMPLETED_COLLECTION) + r")\b
 COLLECTION_QUESTION = re.compile(
     rf"\b(?:did (?:the |my )?{COURIER} (?:collect|pick)|was {PARCEL} (?:collected|picked up)|"
     rf"(?:has|have) (?:the |my )?{COURIER} (?:collected|picked))\b", re.I)
+SCAN_QUESTION = re.compile(
+    rf"(?:did (?:the {COURIER}|they) (?:actually |already )?(?:take|collect|pick up) {PARCEL}|"
+    rf"(?:was|has) {PARCEL} (?:been )?(?:collected|picked up))"
+    r"(?: or is it (?:only|just) booked)?\??", re.I)
+REPORTED_SCAN = re.compile(r"\b(?:tracking|(?:the |my )?(?:app|tracking page|carrier record)) "
+                           r"(?:says|shows|lists|marks)\b[^.!?]{0,65}\b(?:collected|picked up)\b", re.I)
+
+
+def asks_scan(message):
+    return bool(SCAN_QUESTION.fullmatch(message.lower().strip(" .!?")))
+
+
 DOUBTS_COLLECTION = re.compile(
     r"\b(?:don't think|do not think|not sure|can't confirm|cannot confirm|doubt|if|whether|"
     r"is it possible|no se si|no estoy segur[oa]|y si)\b[^.!?;]{0,48}$", re.I)
@@ -122,6 +135,8 @@ COURIER_ON_WAY = re.compile(
     r"(?:\d+|a few|five|ten|fifteen|twenty|thirty) (?:min(?:ute)?s?|hours?) (?:away|out))\b", re.I,
 )
 ADDRESS_CHANGE = re.compile(
+    r"\b(?:use|collect (?:it |the (?:parcel|box) )?from|come to) (?:my |our |the )?"
+    r"(?:office|workplace|home|flat|building|shop|house)(?: address)? instead\b|"
     r"\b(?:wrong|incorrect|different|old|outdated|new|incomplete) (?:pickup |collection |street )?address\b|"
     r"\b(?:address|postcode|zip code|flat number|apartment number)\b[^;.!?]{0,36}\b"
     r"(?:wrong|incorrect|outdated|missing|incomplete|has changed|isn't mine|is not mine)\b|"
@@ -364,7 +379,7 @@ def booking_concern(message):
     if COLLECTION_QUESTION.search(text) or any(DOUBTS_COLLECTION.search(text[:match.start()])
                                                for match in ALREADY_COLLECTED.finditer(text)):
         return True
-    return any((CUSTODY_REPORT.search(part) or CHANGED_VISIT.search(part))
+    return any(not ADDRESS_OK.fullmatch(part.strip()) and (CUSTODY_REPORT.search(part) or CHANGED_VISIT.search(part))
                and not PARCEL_STILL_HERE.fullmatch(part.strip())
                for part in CLAUSE_BREAK.split(text))
 

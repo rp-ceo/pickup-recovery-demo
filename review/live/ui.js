@@ -51,11 +51,18 @@ const liveInbox = (() => {
     lastTurn = {email, message:data.message};
     const state = states[data.state] || data.state.toLowerCase().replaceAll('_',' ');
     const windows = Object.values(data.offer);
-    get('context').textContent = windows.length ? 'Current offer · ' + windows.join(' or ') + '.'
+    get('context').textContent = data.reference && data.review ? 'Existing booking · ' + data.window + '. Support is checking the change.'
+      : windows.length ? 'Current offer · ' + windows.join(' or ') + '.'
       : data.review ? 'Support is reviewing this return. New bookings are paused.'
       : data.reference ? 'Current booking · ' + data.window + ' · ' + data.reference
       : 'This conversation is open. You can follow up on the agent’s last reply.';
-    const header = el('h3',state);
+    const bookedNow = data.calls.some(call => call.tool === 'carrier.book_once') && data.reference;
+    const existing = Boolean(data.previous_booking);
+    let title = state;
+    if (data.state === 'OFFERED' && data.had_offer) title = 'Offer still open';
+    if (data.state === 'RESOLVED' && existing) title = 'Existing booking checked';
+    if (data.review && existing) title = 'Change on hold';
+    const header = el('h3',title);
     const count = el('span',data.bookings + (data.bookings === 1 ? ' simulated booking' : ' simulated bookings'));
     const heading = el('div',''); heading.className = 'live-outcome'; heading.append(header,count);
     const quoted = el('blockquote',email);
@@ -65,13 +72,42 @@ const liveInbox = (() => {
     if (!checklist.children.length) {
       checklist.append(el('li',data.calls.length ? 'See the tool results below.' : 'No carrier or support call was needed for this reply.'));
     }
-    const reason = data.reason ? data.reason + '. ' + data.review
-      : data.state === 'RESOLVED' ? 'The carrier confirmed the selected window. Reference ' + data.reference + '.'
-      : data.state === 'OFFERED' ? 'The agent needs a clear choice of an available window before requesting a pickup.'
-      : data.message;
-    answer.replaceChildren(heading,quoted,el('h4','AI reading'),el('p',readings[data.reading]),method,
-      el('h4','What the agent checked'),checklist,el('h4','Why this decision'),el('p',reason));
-    if (reason !== data.message) answer.append(el('h4','Reply to the shopper'),el('p',data.message));
+    const offerReasons = {
+      conditional:'The shopper asked for a particular time. The carrier only offers full windows.',
+      attempts:'The agent checked the carrier’s recorded misses. Asking about a visit does not authorise a booking.',
+      cost:'The shopper asked about price. The merchant approved a free repeat visit. A time still needs to be chosen.',
+      offered_only:'The booking check found no replacement. The shopper asked about an option.',
+      paused:'The shopper asked to wait. They can still choose a time later.',
+      conflicting_choice:'The selected option falls on the day the shopper ruled out. The agent asked which window to use.',
+      alternatives:'The shopper ruled out a day. They still need to accept another window.',
+      unavailable_day:'The requested day is outside the carrier’s current offer.',
+      earliest:'The shopper asked which window starts first. They can book it by replying.',
+      times:'The shopper asked about a window. The agent showed the hours and waited for consent.'
+    };
+    const holds = {
+      'Shopper marked unavailable':'The carrier marked the shopper unavailable. Support will compare the two accounts before another pickup.',
+      'Verify collection':'It is unclear who has the parcel. Support will verify the collection scan before arranging a visit.',
+      'Shopper reports collection':'The parcel may already have been collected. Support will check the scan before sending another driver.',
+      'Shopper reports address change':'The current address may be wrong. Support will verify it before offering times at that address.',
+      'Payment question':'The shopper raised a payment issue. The merchant must review it before the agent can proceed.',
+      'Compensation requested':'Only the merchant can approve compensation.'
+    };
+    let reason = holds[data.reason] || data.review || data.message;
+    if (bookedNow) reason = 'The reply selected ' + data.window + '. The store covers the visit, and the carrier accepted the booking.';
+    else if (existing && data.review) reason = 'Reference ' + data.reference + ' already exists. ' + data.review;
+    else if (existing && data.state === 'RESOLVED') reason = 'The agent checked the existing visit ' + data.reference + '. It did not request another pickup.';
+    else if (data.state === 'OFFERED') reason = !data.had_offer
+      ? 'The carrier reported a missed visit and the store covers a repeat. The agent offered times for the shopper to choose.'
+      : offerReasons[data.answer] || 'The reply did not select one available window clearly enough to book.';
+    const reading = data.used_model ? readings[data.reading] :
+      (data.reading === 'unknown' ? 'No clear model reading.' : 'Model suggestion: ' + readings[data.reading]);
+    const role = data.used_model ? data.method + ' The carrier record and pickup rules determine the action.'
+      : bookedNow ? 'The booking rules matched the shopper’s wording to option ' + data.selected + '. The model did not authorise a booking.'
+      : 'The decision did not rely on the model’s suggestion. ' + data.method;
+    method.textContent = role;
+    answer.replaceChildren(heading,quoted,el('h4','Why this decision'),el('p',reason),
+      el('h4','Reply to the shopper'),el('p',data.message),el('h4','AI reading'),el('p',reading),method,
+      el('h4','What the agent checked'),checklist);
     if (data.calls.length) {
       const details = el('details','');
       details.append(el('summary','Inspect simulated tool calls (' + data.calls.length + ')'),
@@ -100,7 +136,7 @@ const liveInbox = (() => {
   }
   function start() {
     if (!worker) {
-      try { worker = new Worker(new URL('live/worker.js', document.baseURI)); }
+      try { worker = new Worker(new URL('live/worker.js?v=__LIVE_VERSION__', document.baseURI)); }
       catch { failed(); return; }
       worker.onerror = failed;
       worker.onmessage = ({data}) => {

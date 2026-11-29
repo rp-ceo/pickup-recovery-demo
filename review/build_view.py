@@ -1,4 +1,5 @@
 """Build the offline agent workspace from the pickup workflow and recorded model outputs."""
+import hashlib
 import json
 import sys
 from calendar import day_abbr, day_name
@@ -100,6 +101,11 @@ def build_stories():
 
 if __name__ == "__main__":
     stories = build_stories()
+    policy = sorted(p for p in AGENT.glob("*.py") if not p.name.startswith("test_"))
+    live_sources = sorted((HERE / "live").glob("*.py")) + policy
+    live_sources += [HERE / "live" / "worker.js", AGENT / "fixtures.json"]
+    bundle = "\0".join(path.read_text(encoding="utf-8") for path in live_sources)
+    version = hashlib.sha256(bundle.encode("utf-8")).hexdigest()[:12]
     template = (HERE / "view_template.html").read_text(encoding="utf-8")
     for token, content in {
         "__REPLAY_CSS__": (HERE / "replay.css").read_text(encoding="utf-8"),
@@ -110,5 +116,6 @@ if __name__ == "__main__":
         if template.count(token) != 1:
             raise ValueError(f"Expected one {token} in the template.")
         template = template.replace(token, content)
+    template = template.replace("__LIVE_VERSION__", version)
     (HERE / "Pickup_Operations.html").write_bytes(template.encode("utf-8"))
     print(f"Built {len(stories)} stories.")

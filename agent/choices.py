@@ -13,7 +13,7 @@ TRANSLATIONS = {
     "lunes": "monday", "martes": "tuesday", "miercoles": "wednesday", "jueves": "thursday",
     "viernes": "friday", "sabado": "saturday", "domingo": "sunday", "opcion": "option", "gracias": "thanks",
     "tues": "tue", "weds": "wed", "thur": "thu", "thurs": "thu",
-    "thx": "thanks", "perfecto": "perfect", "vale": "okay", "pls": "please", "plz": "please",
+    "wrks": "works", "thx": "thanks", "perfecto": "perfect", "vale": "okay", "pls": "please", "plz": "please",
 }
 COURTESY = re.compile(r"^(?:(?:thank you|thanks|yes|yep|sure|fine|great|perfect|ok(?:ay)?) )+")
 THANKS = re.compile(
@@ -59,6 +59,20 @@ DISPUTED_BOOKING = re.compile(
     r"(?:don't|do not|didn't|did not) consent|sin mi (?:permiso|consentimiento)|no (?:elegi|acepte|autorice|es mi reserva))\b")
 TIME_LIMIT = re.compile(r"\b(?:if|only|unless|si|solo)\b.*\b(?:after|before|from|until|despues|antes|a partir)\b"
                         r"|\b(?:only after|only before|solo desde|solo antes)\b")
+EXACT_TIME = re.compile(r"\b(?:after|before|from|until|at|by|guarantee|despues de|antes de) (?:about )?"
+                        r"(?:noon|midnight|midday|\d{1,2}(?::\d\d)?(?:\s*[ap]m)?)\b|\b\d{1,2}(?::\d\d)?\s*[ap]m (?:sharp|exactly)\b")
+ADDRESS_OK = re.compile(r"(?:i|we) (?:haven't|have not) moved|(?:my|the|our) (?:pickup )?address is (?:still )?(?:correct|the same)")
+OFFER_COST = re.compile(r"(?:do|will|would) (?:either of |any of )?(?:these|those|the) (?:slots|options|times|windows)"
+                        r" cost (?:me |us )?(?:anything|extra)|are (?:these|those|the) (?:slots|options|times|windows) free")
+VISIT_COUNT = re.compile(r"how many (?:missed (?:visits|pickups|collections)|(?:visits|pickups|collections) (?:were|have been) missed)"
+                         r"(?: (?:are|were) (?:there|recorded))?|did the (?:courier|driver) miss (?:one|two|three|[0-9]+)"
+                         r" (?:pickups|collections|visits)(?: or was it (?:only|just) (?:one|two|[0-9]+))?")
+OFFER_STATUS = re.compile(rf"is (?:{WEEKDAY}|(?:option|slot) [ab]) (?:already )?(?:booked|confirmed)"
+                          r"(?: or (?:is it |is that )?(?:just |still )?an? (?:option|offer))?")
+PAUSE = re.compile(r"(?:(?:please )?(?:hold off|wait)(?: for now| for a moment| until (?:i|we) confirm)?|"
+                  r"(?:please )?(?:do not|don't) book (?:anything|it)(?: yet| for now))")
+UNCERTAIN_DAY = re.compile(rf"{WEEKDAY} (?:might|may|could) work(?: for me)?")
+EXCLUDE_DAY = re.compile(rf"(?:just to be clear )?(?:not|(?:do not|don't) book) (?:on )?({WEEKDAY})")
 AMENDMENT = re.compile(r"\b(?:move|reschedule|switch|change|instead|later time|different (?:day|time)|"
                        r"(?:can.t|cannot|can not) (?:make|do|be home|be in)|won.t be (?:home|there)|doesn.t work|not available|"
                        r"cambiar|reprogramar|no puedo|no me va bien)\b")
@@ -162,9 +176,9 @@ def one_edit(a, b):
 
 @lru_cache(maxsize=512)
 def normalize_word(word):
-    if word in TRANSLATIONS or word == "thank" or len(word) < 5 or not word.isalpha():
+    if word in TRANSLATIONS or word == "thank" or len(word) < 4 or not word.isalpha():
         return TRANSLATIONS.get(word, word)
-    matches = [term for term in (*WEEKDAYS, "thanks", "gracias") if one_edit(word, term)]
+    matches = [term for term in (*WEEKDAYS, "thanks", "gracias", "morning", "afternoon", "evening") if one_edit(word, term)]
     if len(matches) == 1:
         return TRANSLATIONS.get(matches[0], matches[0])
     return word
@@ -177,12 +191,37 @@ def read_choice(case, message):
     parts = re.split(r"[.!;]\s+|,\s+(?=but )", message, flags=re.I)
     if len(parts) == 2 and SHOPPING_FEEDBACK.fullmatch(parts[1].strip()):
         text = plain(parts[0])
+    body = re.sub(r"(?im)^\s*p\.?s[.:]\s*", "", message)
+    clauses = [plain(part) for part in re.split(r"[.!;\n]+", body) if part.strip()]
+    excluded = set()
+    requests = []
+    for clause in clauses:
+        decline = EXCLUDE_DAY.fullmatch(clause)
+        if decline:
+            excluded.add(decline[1][:3])
+        elif not ADDRESS_OK.fullmatch(clause):
+            requests.append(clause)
+    if len(requests) == 1 and (excluded or len(requests) != len(clauses)):
+        text = requests[0]
     selected = preference(text)
     question = bool(QUESTION_MARK.search(message) or OFFER_QUESTION.search(text))
     named = set(day[:3] for day in DAY.findall(text))
     mentioned = tuple(slot for slot, start in case.offered_starts.items()
                       if start.strftime("%a").casefold() in named)
-    if TIME_LIMIT.search(text):
+    if not requests and excluded:
+        return Reply(True, answer="alternatives", windows=tuple(slot for slot, start in case.offered_starts.items()
+                     if start.strftime("%a").lower() not in excluded))
+    pause_clauses = [part for clause in requests for part in re.split(r"\s+but\s+", clause)]
+    if any(PAUSE.fullmatch(part) for part in pause_clauses) and all(
+            PAUSE.fullmatch(part) or UNCERTAIN_DAY.fullmatch(part) or DAY.fullmatch(preference(part)) for part in pause_clauses):
+        return Reply(True, answer="paused")
+    if question and VISIT_COUNT.fullmatch(text):
+        return Reply(True, answer="attempts")
+    if question and OFFER_COST.fullmatch(text):
+        return Reply(True, answer="cost")
+    if question and OFFER_STATUS.fullmatch(text):
+        return Reply(True, answer="offered_only", windows=mentioned)
+    if TIME_LIMIT.search(text) or EXACT_TIME.search(text):
         return Reply(True, answer="conditional", windows=mentioned)
     if question and named and not mentioned:
         return Reply(True, answer="unavailable_day")
@@ -193,13 +232,13 @@ def read_choice(case, message):
         return Reply(True, answer="times", windows=mentioned)
     if DECLINE.fullmatch(text):
         return Reply(True, answer="alternatives", windows=tuple(slot for slot in case.offered if slot not in mentioned))
-    if EITHER.fullmatch(text) and len(named) == 2 and mentioned:
+    if not excluded and EITHER.fullmatch(text) and len(named) == 2 and mentioned:
         available_days = {case.offered_starts[slot].date() for slot in mentioned}
         if len(available_days) == len(mentioned):
             return Reply(True, min(mentioned, key=case.offered_starts.get), answer="either", windows=mentioned)
     tagged = re.fullmatch(r"(?:option |slot )?([a-z0-9]+)/(\d{1,8})", selected)
     if tagged:
-        if question:
+        if question or excluded:
             return Reply(True)
         return Reply(True, tagged[1].upper(), int(tagged[2]))
 
@@ -224,6 +263,11 @@ def read_choice(case, message):
             names.update(ORDINALS[index] + tail for tail in ("", " one", " option", " slot", " window"))
         if selected in names:
             matches.append(slot)
-    if len(matches) == 1 and not question:
-        return Reply(True, matches[0])
+    if len(matches) == 1:
+        slot = matches[0]
+        if case.offered_starts[slot].strftime("%a").lower() in excluded:
+            return Reply(True, answer="conflicting_choice")
+        if question:
+            return Reply(True, answer="times", windows=(slot,))
+        return Reply(True, slot)
     return Reply(bool(matches))

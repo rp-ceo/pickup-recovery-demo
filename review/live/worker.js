@@ -7,7 +7,9 @@ async function load() {
   const python = await loadPyodide({indexURL: runtimeURL});
   python.FS.mkdirTree('/pickup/model');
   async function install(url, name) {
-    const response = await fetch(url);
+    const asset = new URL(url, self.location.href);
+    if (!name.startsWith('model/')) asset.search = self.location.search;
+    const response = await fetch(asset);
     if (!response.ok) throw new Error('Could not load ' + name);
     python.FS.writeFile('/pickup/' + name, new Uint8Array(await response.arrayBuffer()));
   }

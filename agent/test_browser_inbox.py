@@ -51,3 +51,50 @@ class BrowserInboxTests(unittest.TestCase):
 
         turn = LiveInbox(WrongReading()).respond("I have a question about something else.")
         self.assertEqual(turn["bookings"], 0)
+
+    def test_choices_and_limits(self):
+        cases = [
+            ("Wednsday mornign please", "RESOLVED", "Wed"),
+            ("Not Thursday. Wednesday works for me.", "RESOLVED", "Wed"),
+            ("Don't book Thursday. Option B please.", "OFFERED", "Which window"),
+            ("Could you come Thursday at 5 pm?", "OFFERED", "can't promise"),
+            ("Do those windows cost extra?", "OFFERED", "no charge"),
+            ("Can I do Thursday? That entry phone belongs to my former flat.", "HUMAN_REVIEW", "address"),
+            ("Did the courier miss two pickups, or was it only one?", "OFFERED", "one missed pickup"),
+            ("Is Thursday already confirmed?", "OFFERED", "No replacement"),
+            ("Thursday works. P.S. The box was collected.", "HUMAN_REVIEW", "scan"),
+            ("I haven't moved. My address is still correct. Thursday please.", "RESOLVED", "Thu"),
+            ("My address is still correct, but I need to use my office instead. Thursday?", "HUMAN_REVIEW", "address"),
+        ]
+        for message, state, answer in cases:
+            with self.subTest(message=message):
+                turn = LiveInbox(self.reader).respond(message)
+                self.assertEqual(turn["state"], state)
+                self.assertIn(answer, turn["message"])
+                self.assertEqual(turn["bookings"], int(state == "RESOLVED"))
+
+    def test_price_and_record_must_still_be_checked(self):
+        for edit in [{"replacement_fee_cents": 600}, {"status": "customer_unavailable"}]:
+            inbox = LiveInbox(self.reader)
+            inbox.tools.cases["P101"].update(edit)
+            turn = inbox.respond("Are these slots free?")
+            self.assertEqual(turn["state"], "HUMAN_REVIEW")
+            self.assertNotIn("no charge", turn["message"])
+
+    def test_reading_against_carrier_evidence(self):
+        inbox = LiveInbox(self.reader, "dispute")
+        turn = inbox.respond("The courier says I was out, but I worked from home and heard no knock.")
+        self.assertEqual(turn["reason"], "Shopper marked unavailable")
+        self.assertFalse(turn["used_model"])
+        inbox = LiveInbox(self.reader)
+        turn = inbox.respond("Tracking says it was collected. I still have the box.")
+        self.assertEqual(turn["reason"], "Verify collection")
+        self.assertFalse(turn["bookings"])
+
+    def test_scan_question_after_booking(self):
+        inbox = LiveInbox(self.reader)
+        booked = inbox.respond("Thursday please")
+        turn = inbox.respond("Was the parcel collected or is it just booked?")
+        self.assertIn("collection scan", turn["message"])
+        self.assertEqual((turn["previous_booking"], turn["bookings"]), (booked["reference"], 1))
+        self.assertNotIn("carrier.book_once", [call["tool"] for call in turn["calls"]])
