@@ -559,7 +559,8 @@ class PickupPolicyTests(unittest.TestCase):
                      "Will another collection be free?"):
             with self.subTest(text=text):
                 row = run_case("P101", text=text)
-                self.assertEqual((row["state"], row["owner"]), ("HUMAN_REVIEW", "Merchant Operations"))
+                self.assertEqual((row["state"], row["owner"]), ("OFFERED", "Shopper"))
+                self.assertIn("no charge to you", row["turns"][0]["message"])
                 self.assertEqual(row["bookings_created"], 0)
         for text in ("The courier never took the box.", "My parcel was not collected."):
             self.assertEqual(run_case("P101", text=text)["state"], "OFFERED")

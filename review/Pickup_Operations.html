@@ -318,6 +318,10 @@ body:has(#guide[open])::after{content:"";display:block;height:55vh}
   const opening = 'I waited on my porch all day with the parcel still beside me.';
   const readings = {
     pickup:'The shopper is reporting a missed collection.',
+    return_mismatch:'The shopper may be talking about a different return.',
+    partial_collection:'One parcel may have been collected while another remains.',
+    label_requirements:'The shopper needs to know how to prepare the label.',
+    arrival_text:'The shopper is asking for a text when the driver arrives.',
     address_change:'The shopper may be describing an old or incorrect address.',
     already_collected:'The parcel may already have been handed over.',
     visit_dispute:'The shopper disputes the driver’s account of the visit.',
@@ -382,6 +386,10 @@ body:has(#guide[open])::after{content:"";display:block;height:55vh}
         return ['Requested one pickup', String(r).startsWith('BK-') ? 'Booking confirmed · ' + r : String(r)];
       case 'carrier.ask_for_update':
         return ['Asked dispatch about the visit', 'Open inquiry · ' + r];
+      case 'carrier.check_parcel':
+        return ['Checked the remaining label', r.reference + (r.awaiting_collection ? ' · Awaiting collection on this return.' : ' · No matching outstanding parcel.')];
+      case 'carrier.check_label_method':
+        return ['Checked the label requirements', {mobile_qr:'Phone QR accepted.',printed_label:'Printed label required.'}[r] || 'The carrier hasn’t supplied a label policy.'];
       case 'carrier.get_stop':
         return ['Checked the booked address', r.street + (r.flat ? ' · ' + r.flat : ' · Flat number missing')];
       case 'carrier.save_note':
@@ -414,6 +422,12 @@ body:has(#guide[open])::after{content:"";display:block;height:55vh}
     if (d.state === 'WAITING_CARRIER') return 'Dispatch hasn’t confirmed the visit. The agent keeps one inquiry open and gives the shopper the next update time.';
     if (d.offer && Object.keys(d.offer).length && ['visit_status','replacement_window','unattended_pickup'].includes(d.answer))
       return (d.used_model ? readings[d.reading] + ' ' : '') + questions[d.answer] + ' The windows are still available.';
+    if (d.reason === 'Return mismatch') return 'The old link is closed. Support will match the label to the correct return.';
+    if (d.reason === 'Partial collection') return 'The agent needs the label on the box that still needs collecting. The previous offer is closed.';
+    if (d.reason === 'Arrival text' || d.reason === 'Arrival contact') return d.review;
+    if (d.offer && Object.keys(d.offer).length && d.calls.some(c=>c.tool === 'support.close_parcel_review'))
+      return 'The remaining label matches this return. The agent has issued a fresh offer for that parcel.';
+    if (d.answer === 'cost' && paid) return 'The agent checked the merchant agreement and confirmed the shopper owes nothing for this pickup.';
     if (d.state === 'OFFERED' && !d.had_offer) {
       if (d.used_model && d.reading === 'pickup') recognisedMiss = true;
       const start = d.used_model && d.reading === 'pickup' ? 'AI recognised a missed collection in the shopper’s message. ' : '';
@@ -444,7 +458,7 @@ body:has(#guide[open])::after{content:"";display:block;height:55vh}
     const shopper = d.before ? (d.state === 'DONE' ? 'The driver has the approved note.' : 'Support is checking the address.')
       : d.impact.resolved && d.impact.notified ? 'The replacement time and reference were sent.'
       : d.state === 'HUMAN_REVIEW' ? 'Support will follow up.' : 'The pickup offer is closed.';
-    const carrier = d.before ? (d.state === 'DONE' && receipt ? receipt.booking + ' · ' + receipt.note : 'No address change confirmed.')
+    const carrier = d.before ? (receipt ? receipt.booking + ' · ' + receipt.note : d.saved_note || 'No address change confirmed.')
       : booked || 'No replacement booking confirmed.';
     for (const [label,value] of [['Shopper',shopper],['Carrier',carrier],['Collection scan',d.impact?.scan ? 'Received.' : 'None recorded.']]) {
       const line = make('p');
@@ -476,7 +490,7 @@ body:has(#guide[open])::after{content:"";display:block;height:55vh}
       const list = make('div',undefined,'reply-windows');
       for (const [id,label] of options) {
         const button = make('button',label); button.type = 'button';
-        button.onclick = () => send(d.revision > 1 ? 'Option ' + id + '/' + d.revision : 'Option ' + id + ' please.');
+        button.onclick = () => send('Option ' + id + '/' + d.revision,label);
         activeWindows.push(button); list.append(button);
       }
       row.querySelector('.bubble').append(list);
@@ -532,7 +546,7 @@ body:has(#guide[open])::after{content:"";display:block;height:55vh}
     pending?.remove(); drawReply(d); details(d); outcome(d);
     get('action').textContent = action;
     busy = false; ready = true;
-    form.hidden = d.before && ['DONE','REVIEW'].includes(d.state);
+    form.hidden = d.before && d.state === 'REVIEW';
     get('status').textContent = '';
     sync();
   }
@@ -546,12 +560,12 @@ body:has(#guide[open])::after{content:"";display:block;height:55vh}
     busy = true; sync(); clearTimeout(timeout);
     timeout = setTimeout(fail,90000); worker.postMessage({type,value,session});
   }
-  function send(email) {
+  function send(email, display = email) {
     if (!ready || busy || !email.trim()) return;
     activeWindows.forEach(b=>{b.disabled = true;}); activeWindows = [];
     get('choices').replaceChildren(); get('details').hidden = true;
     if (setup.startsWith('ticket-') && !firstTicket) firstTicket = email;
-    message('Shopper',email); progress('Reading your reply');
+    message('Shopper',display); progress('Reading your reply');
     get('action').textContent = 'Checking this return…';
     get('compare').hidden = true;
     input.value = ''; input.placeholder = 'Reply as the shopper…'; request('email',email);
@@ -574,7 +588,7 @@ body:has(#guide[open])::after{content:"";display:block;height:55vh}
     if (location.protocol === 'file:') {fail();return;}
     get('status').textContent = 'Loading the case on this device…';
     if (!worker) {
-      try { worker = new Worker(new URL('live/worker.js?v=3562a19d3e22',document.baseURI)); }
+      try { worker = new Worker(new URL('live/worker.js?v=30daa43b26d1',document.baseURI)); }
       catch {fail();return;}
       worker.onerror = fail;
       worker.onmessage = ({data}) => {
@@ -586,7 +600,7 @@ body:has(#guide[open])::after{content:"";display:block;height:55vh}
         }
         if (data.type === 'start' && setup.startsWith('ticket-')) {
           pending?.remove(); busy = false; ready = true;
-          get('action').textContent = 'Send a shopper email. Change the carrier record to replay the same ticket.';
+          get('action').textContent = 'Write a shopper email, then change the carrier record to see how the decision changes.';
           get('status').textContent = '';
           if (firstTicket) send(firstTicket);
           else { input.focus({preventScroll:true}); sync(); }

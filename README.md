@@ -2,7 +2,7 @@
 
 The shopper still has the parcel and has to ask the store what to do. After a verified miss, send the shopper new pickup options before they need to contact support. An email reply or a link can select an eligible replacement. If the carrier cannot confirm the visit, keep the request open and tell the shopper who will check it.
 
-[Open the missed-pickup conversation](https://rp-ceo.github.io/pickup-recovery-demo/review/Pickup_Operations.html). Write a reply as the shopper or select an offered time. **Quick guide** opens a walkthrough. In [Try your own ticket](https://rp-ceo.github.io/pickup-recovery-demo/review/Pickup_Operations.html#ticket), send an email and change the simulated carrier record to replay it. For example, ask whether you can leave home. A verified miss releases the shopper from waiting for that visit. A silent carrier leaves the visit uncertain, so the agent opens one inquiry and gives a time for the next update. Choosing a replacement is a separate step.
+**[Try your own ticket](https://rp-ceo.github.io/pickup-recovery-demo/review/Pickup_Operations.html#ticket)**. Write a shopper email, then change the carrier record to see how the decision changes. The same message can lead to a replacement offer, a status inquiry or a handoff to Support. **Quick guide** opens a walkthrough.
 
 Carrier activity shows the simulated requests and replies. The decision shows what the model inferred, which booking rule ran and whether the model changed the outcome. For example, a mention of an old buzzer can stop a repeat visit until Support verifies the address. **Inspect this decision** includes the actual tool results and, when the model contributed, the response the rules alone would have given. In **Before the visit**, a missing flat number prompts one question. The shopper approves the complete note and the agent checks the carrier’s receipt before confirming it. The **Pickup risk** menu also offers guided stories about a shopper who will be out and a parcel that needs a printed label. Use a fictional address in the demo.
 
@@ -29,6 +29,8 @@ On Windows, use `py -3` and install the [requirements](#run-it-locally) first. T
 For an ordinary unclear reply, keep the current link usable and ask which time the shopper meant. A question can show the available times without booking. If two dates are explicitly acceptable, use the earlier available visit; a single rejected date gives the shopper an alternative to confirm. Evidence of a custody, address or payment problem stops booking.
 
 The pilot gives the shopper up to 48 hours to reply. Each individual slot closes 30 minutes before its start or earlier if the carrier withdraws it. The other offered times can still be used. After expiry, check availability and get fresh consent before booking. A carrier inquiry has a separate 30-minute update promise.
+
+If the shopper names a different return, the old link closes. Support verifies the correct return number. After a partial collection, the agent asks for the label on the remaining box. In the simulated confirmed-miss case, only `PKG-101` matches an outstanding parcel on the linked return. A match gets a fresh offer for that parcel. A size description or a simple “yes” leaves booking paused.
 
 ## Where language interpretation earns its cost
 

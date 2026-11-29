@@ -5,6 +5,8 @@ from collections import Counter
 
 from choices import ADDRESS_OK
 from messages import SPANISH, plain_spanish
+from parcel_identity import parcel_issue
+from service_questions import asks_price, service_question
 
 
 EXAMPLES = {
@@ -265,7 +267,7 @@ ES_HANDOVER = (rf"(?:lo |la ){ES_TRANSFER} (?:ya |ayer )?{ES_DESTINATION}|"
 
 SPANISH_INTENTS = (
     ("human", r"\b(?:agente|persona|hablar con|llamadme)\b"),
-    ("money", r"\b(?:cobrar|cobraron|coste|cargo|compensacion|pagar|dinero)\b"),
+    ("money", r"\b(?:cobrar|cobraron|cobrado|cobro|coste|cargo|compensacion|pagar|dinero)\b"),
     ("refund_status", r"\breembolso\b"),
     ("cancel", r"\b(?:cancelar|cancela|no quiero (?:otra|la) recogida|"
                r"no (?:quiero|necesito) (?:devolver(?:lo|la)?|que (?:lo |la )?recojan)|"
@@ -484,6 +486,9 @@ def visit_question(text):
 def explicit_intent(text):
     text = re.sub(r"\bpick[- ]up\b", "pickup", text, flags=re.I).replace("\u2019", "'")
     normalized = plain_spanish(text)
+    identity = parcel_issue(normalized)
+    if identity:
+        return identity
     if PARCEL_LOSS.search(normalized):
         return "parcel_unavailable"
     if WITHDRAW_RETURN.search(normalized):
@@ -497,6 +502,8 @@ def explicit_intent(text):
             return "partial_collection"
     spanish = spanish_intent(text) if SPANISH.search(text) else None
     if spanish not in {None, "pickup"}:
+        if spanish == "money" and asks_price(text):
+            return "pickup_price"
         return spanish
     if HUMAN_REQUEST.search(text):
         return "human"
@@ -522,6 +529,11 @@ def explicit_intent(text):
     if REFUND_STATUS.search(text) and not PICKUP_PRICING.search(text):
         return "refund_status"
     money_text = DECLINED_COMPENSATION.sub("", text)
+    if asks_price(money_text):
+        return "pickup_price"
+    service = service_question(text)
+    if service and not FINANCIAL.search(money_text):
+        return service
     pickup_fee = PICKUP_CONTEXT.search(text) and PICKUP_PRICING.search(money_text)
     if FINANCIAL.search(money_text) or CONDITIONAL_FEE.search(money_text) or pickup_fee:
         return "money"

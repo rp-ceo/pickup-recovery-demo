@@ -69,6 +69,27 @@ def pickup_note(text):
     return f"{note}. Buzzer: {label[1]}" if label else None
 
 
+def corrected_note(saved, text):
+    if not saved or "?" in text or "¿" in text:
+        return None
+    old_unit, _, old_buzzer = saved.partition(". Buzzer: ")
+    unit = read_unit(old_unit)
+    if not unit:
+        return None
+    entry = re.sub(r"^(?:(?:sorry|oops|actually|correction|perd[oó]n|perdona|correcci[oó]n)[,:\s–—-]+)+", "", text.strip(), flags=re.I)
+    entry = re.sub(r"^(?:it['’]s|it should be|it is|es (?:el|la)|deber[ií]a ser (?:el|la))\s+", "", entry, flags=re.I)
+    entry = re.sub(rf",?\s+(?:not|no) (?:flat |piso )?{re.escape(unit)}[.!]?$", "", entry, flags=re.I)
+    candidate = pickup_note(entry)
+    if candidate:
+        return candidate + (f". Buzzer: {old_buzzer}" if old_buzzer and ". Buzzer: " not in candidate else "")
+    entry = re.sub(r"\bshould (?:say|read)\b", "says", entry, flags=re.I)
+    entry = re.sub(r"\bdebe (?:decir|poner)\b", "dice", entry, flags=re.I)
+    label = BUZZER.fullmatch(entry)
+    if label and not re.search(r"\b(?:or|not|maybe|o|no|quiz[aá]s)\b", label[1], re.I):
+        return f"{old_unit}. Buzzer: {label[1]}"
+    return None
+
+
 class Dispatch:
     def __init__(self):
         self.booking = "HOME-18"
@@ -89,13 +110,14 @@ class BeforeVisit:
         self.dispatch = dispatch or Dispatch()
         self.visit = Visit("scheduled", "the flat number", booking_ref=self.dispatch.booking)
         self.pending = None
+        self.base_note = None
         self.state = "ASK_UNIT"
         self.support_task = None
 
     def result(self, body, meaning, action, calls=(), used_model=False, suggestions=()):
         return {"state": self.state, "body": body, "meaning": meaning, "action": action,
                 "used_model": used_model, "calls": list(calls), "offer": {},
-                "suggestions": suggestions, "before": True}
+                "suggestions": suggestions, "before": True, "saved_note": self.visit.saved_directions}
 
     def open(self):
         record = self.dispatch.inspect()
@@ -112,16 +134,26 @@ class BeforeVisit:
                            "Ask before the driver leaves.", calls, suggestions=[["Flat 4B", "Flat 4B"], ["I’ve moved", "That entry phone belongs to the flat where I used to live."]])
 
     def respond(self, text):
-        if self.state in {"DONE", "REVIEW"}:
-            return self.result("The pickup note is already saved." if self.state == "DONE" else
-                               "Support is checking this visit. The original address is still on the booking.",
+        if self.state == "REVIEW":
+            return self.result("Support is checking this visit. The original address is still on the booking.",
                                "This address check has ended.", "Keep the existing visit.")
+        if self.state == "DONE" and confirms_note(text):
+            return self.result("Dispatch already has the approved note.", "No new directions were supplied.", "Keep the existing note.")
         if self.pending and TIME_QUESTION.fullmatch(normalized(text).rstrip("?")):
             return self.result(f"Your pickup time stays the same. Shall I send “{self.pending}” to the driver?",
                                "The shopper asked about the time.", "Wait for approval before sending the note.",
                                suggestions=[["Yes, save it", "Yes, save it"]])
         if self.pending and confirms_note(text):
-            candidate = replace(self.visit, directions=self.pending, request_sent=False)
+            record = self.dispatch.inspect()
+            if record["dispatched"] or record["booking"] != self.visit.booking_ref or record["flat"] != self.base_note:
+                self.pending = None
+                self.state = "REVIEW"
+                self.support_task = {"booking": self.visit.booking_ref, "reason": "Verify the latest stop before amending directions"}
+                return self.result("The stop has changed. Support will check with dispatch before changing your directions.",
+                                   "Dispatch has a different stop or note.", "Keep the last confirmed directions.",
+                                   [{"tool": "carrier.get_stop", "result": record}, {"tool": "support.handoff", "result": self.support_task}])
+            candidate = replace(self.visit, directions=self.pending, request_sent=False, receipt_ref=None,
+                                saved_directions=None, update_due=False)
             if check_visit(candidate).action != "send_directions":
                 raise ValueError("Cannot amend this stop")
             receipt = self.dispatch.save(candidate.booking_ref, candidate.directions)
@@ -138,11 +170,16 @@ class BeforeVisit:
                                "Keep the same visit. Dispatch saved the note." if self.state == "DONE" else
                                "Ask Support to verify the carrier’s receipt.",
                                calls)
-        note = pickup_note(text)
+        saved = self.visit.saved_directions
+        note = corrected_note(saved, text) or pickup_note(text)
         if note:
+            if not self.pending:
+                self.base_note = saved or self.dispatch.inspect()["flat"]
             self.pending = note
             self.state = "CONFIRM_UNIT"
-            return self.result(f"Shall I send “{self.pending}” to the driver for today’s pickup?",
+            prompt = (f"Dispatch still has “{saved}”. Shall I replace it with “{note}”?" if saved else
+                      f"Shall I send “{note}” to the driver for today’s pickup?")
+            return self.result(prompt,
                                "The shopper supplied directions for the booked building.", "Check the full address with the shopper.",
                                suggestions=[["Yes, save it", "Yes, save it"]])
         explicit = read_intent(text)
@@ -175,13 +212,17 @@ class BeforeVisit:
                 prompt = f"¿Envío «{self.pending}» al conductor?" if spanish else f"Shall I send “{self.pending}” to the driver?"
                 suggestions = [["Sí, guárdalo", "Sí, guárdalo"]] if spanish else [["Yes, save it", "Yes, save it"]]
             else:
-                prompt = "¿A qué piso deben llamar?" if spanish else "Which flat should the driver ring?"
+                prompt = ("" if saved else "¿A qué piso deben llamar?" if spanish else "Which flat should the driver ring?")
                 suggestions = []
             return self.result(advice + " " + prompt, "The shopper has a question about the booked visit.",
                                "Check the existing stop and keep the address check open.",
                                calls=[{"tool": "carrier.get_stop", "result": record}],
                                used_model=reading != explicit, suggestions=suggestions)
         self.pending = None
+        if saved:
+            self.state = "DONE"
+            return self.result(f"Dispatch still has “{saved}”. To correct it, send the new flat number or the name on the buzzer.",
+                               "There is no approved change to the directions.", "Keep the last confirmed note.")
         self.state = "ASK_UNIT"
         return self.result(f"Is {STREET} still the right building? If so, send just the flat number, for example 4B. If you’ve moved, tell me.",
                            "The correct pickup address is still unclear.", "Leave the booking unchanged.",

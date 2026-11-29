@@ -29,6 +29,7 @@
   "cases": {
     "P101": {
       "merchant": "demo-store",
+      "pickup_parcel": {"reference": "PKG-101", "status": "awaiting_collection"},
       "carrier_quote_eur_cents": 350,
       "replacement_fee_cents": 0,
       "status": "missed",

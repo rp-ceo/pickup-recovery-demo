@@ -138,6 +138,7 @@ def run_case(case_id, text=None, slot=None, advance_minutes=0, *, scripted=False
     elapsed = ((case.resolved_at - case.opened_at).total_seconds() / 60
                if case.resolved_at is not None else None)
     contacts = sum(turn["shopper_help_contact"] for turn in turns)
+    handed_off = tools.was_handed_off(case_id)
     return {"id": case_id, "label": record["label"], "group": record["group"], "turns": turns, "state": last["state"],
             "owner": last["owner"], "next_step": last["next_step"],
             "origin": case.origin, "carrier_callback_receipts": tools.callback_receipts,
@@ -149,8 +150,8 @@ def run_case(case_id, text=None, slot=None, advance_minutes=0, *, scripted=False
             "inbound_emails": sum(turn["inbound_email"] for turn in turns),
             "shoppers_seeking_help": int(contacts > 0),
             "slot_selections": sum(turn["slot_selection"] for turn in turns),
-            "support_handoffs": int(case_id in tools.queue),
-            "staffed_contacts": None if case_id in tools.queue else 0,
+            "support_handoffs": int(handed_off),
+            "staffed_contacts": None if handed_off else 0,
             "shopper_help_contacts": contacts, "repeat_shopper_help_contacts": max(0, contacts - 1),
             "pickup_offers_delivered": sum(receipt is not None for receipt in tools.offer_receipts.values()),
             "first_confirmed_miss_at": (case.first_confirmed_miss_at.isoformat()
@@ -159,7 +160,7 @@ def run_case(case_id, text=None, slot=None, advance_minutes=0, *, scripted=False
                                             if case.collection_scan_observed_at else None),
             "collected_at": case.collected_at.isoformat() if case.collected_at else None,
             "simulation_minutes_to_resolution": elapsed,
-            "autonomous_under_24h": last["state"] == "RESOLVED" and elapsed is not None and elapsed < 1440,
+            "autonomous_under_24h": not handed_off and last["state"] == "RESOLVED" and elapsed is not None and elapsed < 1440,
             "bookings_created": len(tools.bookings), "confirmation_notices_delivered": len(tools.notices)}
 
 

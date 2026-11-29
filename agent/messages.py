@@ -8,14 +8,16 @@ def plain_spanish(text):
                    if not unicodedata.combining(c))
 
 
-SPANISH = re.compile(r"\b(?:mensajero|repartidor|conductor(?:a)?|recogida|recoger|paquete|jueves|miércoles|miercoles|"
+SPANISH = re.compile(r"[¿¡]|\b(?:mensajero|repartidor|conductor(?:a)?|recogida|recoger|paquete|jueves|miércoles|miercoles|"
                      r"caja|bulto|cartero|cartera|taquilla|transportista|timbre|lunes|martes|viernes|sábado|sabado|domingo|opción|gracias|sí|perfecto|vinieron|vin[oí]|"
                      r"devolución|recogieron|reembolso|cobrar|dirección|entregué|dejé|llevó|"
                      r"ha venido|días seguidos|dependient[ea]|encargad[oa]|se (?:lo|la) di|"
                      r"devolverlo|devolverla|me lo quedo|me la quedo|hace falta que vengan|lo recojan|"
                      r"segunda vez|tercera vez|nadie|punto de entrega|correos|reserva(?:da)?|referencia|"
                      r"qu[eé] hora|por (?:tu|la) ayuda|puedo|podemos|debo|deber[ií]a|quedarme|esperando|"
-                     r"tengo que|sigue en camino|viene de camino|alguien|todav[ií]a|dejarlo|dejarla|si salgo)\b", re.I)
+                     r"tengo que|sigue en camino|viene de camino|alguien|todav[ií]a|dejarlo|dejarla|si salgo|"
+                     r"impresora|etiqueta|imprim\w*|c[oó]digo|m[oó]vil|gratis|cuesta|costar[aá]|pedidos?|otra caja|"
+                     r"cobrad[oa]|cobrar[aá]n|cobr[oó]|coste|mensaje|timbre)\b", re.I)
 DAYS = {"Mon": "lun", "Tue": "mar", "Wed": "mié", "Thu": "jue", "Fri": "vie", "Sat": "sáb", "Sun": "dom"}
 MONTHS = dict(zip("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(),
                   "ene feb mar abr may jun jul ago sep oct nov dic".split()))
@@ -57,9 +59,12 @@ def offer_message(case, changed, show_again, complaint):
 
 def confirmed(case, booking):
     window = window_label(booking["window"], case.language)
+    parcel = booking.get("parcel_reference")
     if case.language == "es":
-        return f"Tu nueva recogida está confirmada para {window}. Referencia {booking['reference']}."
-    return f"Your new pickup is confirmed for {window}. Reference {booking['reference']}."
+        detail = f" Solo se recogerá el paquete {parcel}." if parcel else ""
+        return f"Tu nueva recogida está confirmada para {window}. Referencia {booking['reference']}." + detail
+    detail = f" The driver will collect parcel {parcel} only." if parcel else ""
+    return f"Your new pickup is confirmed for {window}. Reference {booking['reference']}." + detail
 
 
 def checking_carrier(case, inquiry, cutoff, departure=None):
@@ -161,8 +166,60 @@ MESSAGES = {
         "Soporte comprobará lo que nos has contado antes de programar otra visita.",
     ),
     "Partial collection": (
-        "Support will check which parcel was collected before arranging another visit.",
-        "Soporte comprobará qué paquete se ha recogido antes de programar otra visita.",
+        "I’ve paused the pickup because one parcel was collected. What parcel number is on the label of the box you still have?",
+        "He pausado la recogida porque ya se llevaron parte del envío. ¿Qué número de paquete figura en la etiqueta de la caja que aún tienes?",
+    ),
+    "Remaining label": (
+        "I’ve noted which box is still with you ({remaining}). What parcel number is printed on its label?",
+        "He anotado qué caja te queda ({remaining}). ¿Qué número de paquete aparece en su etiqueta?",
+    ),
+    "Return mismatch": (
+        "I’ve closed the old pickup link. What return number is on the label for the item that still needs collecting?",
+        "He cerrado el enlace anterior. ¿Qué número de devolución figura en la etiqueta del artículo que queda por recoger?",
+    ),
+    "Return reference received": (
+        "Thanks. I’ve passed {reference} to Support to match it to the right return. The old pickup link stays closed.",
+        "Gracias. He pasado {reference} a Soporte para que compruebe la devolución correcta. El enlace anterior sigue cerrado.",
+    ),
+    "Unmatched parcel": (
+        "I’ve recorded {reference}. Support needs to match the label and collection scan before offering another visit.",
+        "He anotado {reference}. Soporte comprobará la etiqueta y el registro de recogida antes de ofrecer otra visita.",
+    ),
+    "Parcel matched": (
+        "The carrier record matches the remaining parcel, {reference}. Choose a new time for that box only.",
+        "El transportista confirma que el paquete pendiente es {reference}. Elige una nueva franja solo para esa caja.",
+    ),
+    "Visit still scheduled": (
+        "The existing visit for {window} may still go ahead while Support checks.",
+        "La visita prevista para {window} podría seguir en pie mientras Soporte lo comprueba.",
+    ),
+    "Mobile label": (
+        "This service accepts the QR code on your phone. Have the code ready when the driver arrives.",
+        "Este servicio acepta el código QR del móvil. Tenlo a mano cuando llegue el conductor.",
+    ),
+    "Printed label": (
+        "This service requires a printed return label attached to the parcel.",
+        "Este servicio requiere una etiqueta de devolución impresa y pegada al paquete.",
+    ),
+    "Label policy": (
+        "The carrier hasn’t confirmed whether this service accepts a QR code on your phone. Support will check that before arranging another visit.",
+        "El transportista aún no ha confirmado si acepta el código QR del móvil. Soporte lo comprobará antes de concertar otra visita.",
+    ),
+    "No printer": (
+        "This service requires a printed label. Since you can’t print one, Support will check for a printer-free option before arranging another visit.",
+        "Este servicio exige una etiqueta impresa. Como no puedes imprimirla, Soporte buscará una alternativa antes de concertar otra visita.",
+    ),
+    "Arrival text": (
+        "I’ve asked Support to check with dispatch whether the driver can text you on arrival. We’ll confirm it here.",
+        "He pedido a Soporte que compruebe si el conductor puede enviarte un mensaje al llegar. Te lo confirmaremos aquí.",
+    ),
+    "Arrival contact": (
+        "What’s the best way for the driver to let you know they’ve arrived? Support will check it with dispatch.",
+        "¿Cómo prefieres que te avise el conductor al llegar? Soporte lo consultará con el transportista.",
+    ),
+    "Booked price": (
+        "There was no charge to you for this replacement booking.",
+        "Esta nueva reserva se hizo sin coste para ti.",
     ),
     "Verify collection": (
         "I'll check the collection scan with the carrier before arranging another visit. I'll leave rebooking on hold.",
@@ -443,12 +500,16 @@ def answer_offer(case, choice):
     if choice.answer == "clarify_question":
         return ("El transportista ha dado la visita original por fallida y aún no hay otra reservada. ¿Qué necesitas saber de la recogida?" if spanish else
                 "The carrier marked the original visit as missed and no replacement is booked. What would you like me to check about the pickup?")
-    if choice.answer == "conditional_cost":
-        return (f"La tienda cubre la recogida. ¿Quieres que reserve {options}?" if spanish else
-                f"The store covers the pickup. You pay nothing. Shall I book {options}?")
-    if choice.answer == "cost":
-        return ("La tienda cubre estas franjas. No tendrás que pagar por esta recogida." if spanish else
-                "The store covers the offered pickup. There is no charge to you for this pickup.")
+    if choice.answer in {"Mobile label", "Printed label"}:
+        return shopper_message(case, choice.answer)
+    if choice.answer in {"cost", "conditional_cost"}:
+        payer = ("El transportista" if spanish else "The carrier") if case.repeat_payer == "carrier" else (
+            "La tienda" if spanish else "The store")
+        if choice.answer == "conditional_cost":
+            return (f"{payer} cubre la recogida. ¿Quieres que reserve {options}?" if spanish else
+                    f"{payer} covers the pickup. You pay nothing. Shall I book {options}?")
+        return (f"{payer} cubre esta recogida. No tendrás que pagar." if spanish else
+                f"{payer} covers this pickup. There is no charge to you.")
     if choice.answer == "offered_only":
         return ("Es una opción disponible. Todavía no hay una nueva reserva." if spanish else
                 "That is an available option. No replacement pickup has been booked yet.")

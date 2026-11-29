@@ -8,7 +8,7 @@ from pathlib import Path
 from intent import VISIT_QUESTIONS
 
 REVIEW_TOPICS = {"address_change", "already_collected", "courier_en_route", "parcel_unavailable",
-                 "repeat_miss", "visit_dispute", "withdraw_return"}
+                 "partial_collection", "return_mismatch", "repeat_miss", "visit_dispute", "withdraw_return"}
 
 EXAMPLES = {
     "pickup": (
@@ -35,6 +35,24 @@ EXAMPLES = {
         "I handed the box to the driver earlier today.",
         "My parcel is already at the drop-off shop.",
         "The courier came back and took the package.",
+    ),
+    "return_mismatch": (
+        "This collection is linked to the wrong purchase. I meant my other return.",
+        "The label in this email belongs to an entirely different item.",
+        "He mezclado los pedidos. La devolución de este correo es la otra.",
+    ),
+    "partial_collection": (
+        "One carton went with the courier. I've still got the other one here.",
+        "Only half the boxes were picked up at the door.",
+        "Se llevó una caja y la otra se quedó en casa.",
+    ),
+    "label_requirements": (
+        "Will the driver accept the barcode on my screen instead of a paper shipping label?",
+        "I can show the return code but I have no way to print the paperwork.",
+    ),
+    "arrival_text": (
+        "Please have the driver send me an SMS from outside. I won’t hear a knock.",
+        "Could dispatch message my mobile when they're at the entrance?",
     ),
     "slot_choice": (
         "Thursday works for me.",

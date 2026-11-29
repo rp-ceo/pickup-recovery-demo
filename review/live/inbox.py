@@ -82,12 +82,17 @@ class LiveInbox:
             instructions = offer_message(self.case, False, True, None)
             if body.endswith(instructions):
                 prompt = "¿Qué franja prefieres?" if self.case.language == "es" else "Which window would you like?"
+                if self.case.offer_number > 1:
+                    codes = [f"{key}/{self.case.offer_number}" for key in options]
+                    prompt = ("La oferta anterior ha caducado. Elige una franja aquí o responde " + " o ".join(codes) + "."
+                              if self.case.language == "es" else
+                              "The old offer is closed. Choose a time below or reply " + " or ".join(codes) + ".")
                 body = body[:-len(instructions)].strip() or prompt
         return {"body": body, "offer": options, "revision": self.case.offer_number}
 
     def impact(self):
         reference = self.case.booking_reference
-        return {"bookings": len(self.tools.bookings), "handoffs": len(self.tools.queue),
+        return {"bookings": len(self.tools.bookings), "handoffs": int(self.tools.was_handed_off(self.case.case_id)),
                 "notified": bool(reference and reference in self.tools.notices),
                 "resolved": self.case.state.value == "RESOLVED" and self.case.resolved_at is not None,
                 "scan": self.case.collection_scan_observed_at is not None}

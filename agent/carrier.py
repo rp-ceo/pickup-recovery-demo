@@ -210,7 +210,7 @@ class MockServices:
         self.log(tool, case_id, booking.get("reference", "missing reference") if booking else "none")
         return booking
 
-    def free_rebook_allowed(self, case_id):
+    def approved_payer(self, case_id):
         record = self.cases[case_id]
         merchant = record.get("merchant")
         policy = self.merchant_policies.get(merchant) if isinstance(merchant, str) else None
@@ -225,9 +225,25 @@ class MockServices:
         self.log("merchant.check_rebooking_permission", case_id,
                  {"approved": permitted, "payer": terms.get("repeat_charge_payer"),
                   "shopper_fee_cents": fee, "carrier_quote_eur_cents": quote, "max_repeat_eur_cents": limit})
-        return permitted
+        return terms.get("repeat_charge_payer") if permitted else None
 
-    def book_once(self, case_id, slot, expected_window, expected_start, expected_end):
+    def free_rebook_allowed(self, case_id):
+        return self.approved_payer(case_id) is not None
+
+    def matches_remaining_parcel(self, case_id, reference):
+        parcel = self.cases[case_id].get("pickup_parcel")
+        allowed = (isinstance(parcel, dict) and parcel.get("reference") == reference
+                   and parcel.get("status") == "awaiting_collection")
+        self.log("carrier.check_parcel", case_id, {"reference": reference, "awaiting_collection": allowed})
+        return allowed
+
+    def label_method(self, case_id):
+        value = self.cases[case_id].get("label_method")
+        method = value if value in ("mobile_qr", "printed_label") else None
+        self.log("carrier.check_label_method", case_id, method or "not supplied")
+        return method
+
+    def book_once(self, case_id, slot, expected_window, expected_start, expected_end, parcel_reference=None):
         existing = self.bookings.get(case_id)
         if existing:
             if case_id in self.unacknowledged:
@@ -240,12 +256,16 @@ class MockServices:
             raise IncompleteCarrierRecord("cannot verify a first missed pickup at booking time")
         if not self.free_rebook_allowed(case_id):
             raise PermissionError("Free autonomous rebooking is no longer authorized.")
+        if parcel_reference and not self.matches_remaining_parcel(case_id, parcel_reference):
+            raise IncompleteCarrierRecord("the remaining parcel no longer matches this return")
         available = self.offer_slots(case_id)
         if (slot not in available or available[slot] != expected_window or self.slot_starts[slot] != expected_start
                 or self.slot_interval(slot)[1] != expected_end):
             raise ValueError("This slot is no longer available.")
         booking = {"reference": f"BK-{case_id}", "slot": slot, "window": available[slot],
                    "start": self.slot_starts[slot].isoformat(), "end": self.slot_interval(slot)[1].isoformat()}
+        if parcel_reference:
+            booking["parcel_reference"] = parcel_reference
         start, end = self.slot_interval(slot)
         self.log("support.prepare_repickup", case_id,
                  {"repickup_attempt": 1, "pickup_ranges": [f"RANGE_{start.hour}_TO_{end.hour}"]})
@@ -275,6 +295,9 @@ class MockServices:
     def handoff(self, case_id, owner, reason, next_step, evidence):
         self.queue[case_id] = {"owner": owner, "reason": reason, "next_step": next_step, "evidence": list(evidence)}
         self.log("support.handoff", case_id, owner)
+
+    def was_handed_off(self, case_id):
+        return any(call["case"] == case_id and call["tool"] == "support.handoff" for call in self.calls)
 
     def update_review(self, case_id, evidence, observation, next_step):
         task = self.queue[case_id]

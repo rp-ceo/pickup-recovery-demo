@@ -7,6 +7,7 @@ from intent import explicit_intent, read_intent
 
 
 LABELS = {
+    "return_mismatch", "label_requirements", "arrival_access", "arrival_text", "pickup_price",
     "pickup", "visit_status", "unattended_pickup", "repeat_miss", "human", "cancel", "courier_en_route", "address_change",
     "already_collected", "partial_collection", "parcel_unavailable", "withdraw_return", "booking_details", "refund_status", "money", "other", "unknown",
 }
@@ -17,6 +18,9 @@ INTENT_FORMAT = {
     "additionalProperties": False,
 }
 INSTRUCTIONS = (
+    "Use return_mismatch when the current ticket concerns the wrong return or order. "
+    "Use label_requirements for printing or QR questions, arrival_text for an SMS on arrival, "
+    "arrival_access for other arrival communication needs, and pickup_price for the prospective price of this pickup. "
     "Use parcel_unavailable when the shopper reports losing or disposing of the item. "
     "Use withdraw_return only for an explicit decision to keep the item or abandon the return. "
     "Read the shopper's message on its own. You have no information about this shopper's order.\n"
@@ -33,7 +37,7 @@ INSTRUCTIONS = (
     'If the location or access details on file are wrong or outdated, choose address_change. A wrong '
     'location alone is not a missed visit.\n'
     'Use booking_details for an existing appointment or reference, cancel to decline a visit, '
-    'refund_status to ask about a refund, money for fees or compensation, human for a request for a '
+    'refund_status to ask about a refund, money for a disputed charge or compensation, human for a request for a '
     'person.\n'
     'Use other only for a clearly identified unrelated issue. Conflicting or insufficient information is '
     'unknown. Never invent details or authorize an action.\n'

@@ -33,7 +33,7 @@ MESSAGES = [
     ("P101", "Could someone from your team call me about my missed pickup?", REVIEW, SUPPORT),
     ("P101", "I already have a pickup. When will I get my refund?", REVIEW, None),
     ("P101", "My order never arrived.", CHECK_FIRST, None),
-    ("P101", "Do I have to pay for the replacement pickup?", REVIEW, MERCHANT),
+    ("P101", "Do I have to pay for the replacement pickup?", OFFER, "Shopper"),
     ("P101", "No compensation needed. I just want to reschedule the pickup.", OFFER, None),
     ("P101", "Please don’t cancel my pickup; I just need to see the available times.",
      ("OFFERED", "NEEDS_CLARIFICATION"), None),

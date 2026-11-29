@@ -1,5 +1,5 @@
 const runtimeURL = 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/';
-const policyFiles = ['carrier.py','choices.py','email_reply.py','fixtures.json','intent.py','messages.py','pickup.py','readiness.py','states.py'];
+const policyFiles = ['carrier.py','choices.py','email_reply.py','fixtures.json','intent.py','messages.py','parcel_identity.py','pickup.py','readiness.py','service_questions.py','states.py'];
 let runtime;
 
 async function load() {

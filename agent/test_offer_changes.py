@@ -55,8 +55,10 @@ class OfferChangeTests(unittest.TestCase):
 
     def test_separate_fee_question(self):
         case, services = self.offer()
-        handle(case, services, "I don't need compensation, but who pays for my replacement pickup?")
-        self.assertEqual(services.queue["P101"]["owner"], "Merchant Operations")
+        turn = handle(case, services, "I don't need compensation, but who pays for my replacement pickup?")
+        self.assertIn("The store covers", turn["message"])
+        self.assertEqual(turn["state"], "OFFERED")
+        self.assertFalse(services.queue)
 
     def test_model_address_intent(self):
         label = ollama_intent("That destination is out of date", "sample", lambda _: '{"intent":"address_change"}')

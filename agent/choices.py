@@ -15,7 +15,7 @@ TRANSLATIONS = {
     "tues": "tue", "weds": "wed", "thur": "thu", "thurs": "thu",
     "wrks": "works", "thx": "thanks", "perfecto": "perfect", "vale": "okay", "pls": "please", "plz": "please",
 }
-COURTESY = re.compile(r"^(?:(?:thank you|thanks|yes|yep|sure|fine|great|perfect|ok(?:ay)?) )+")
+COURTESY = re.compile(r"^(?:(?:thank you|thanks|yes|yep|sure|fine|great|perfect|ok(?:ay)?|genial|de acuerdo) )+")
 THANKS = re.compile(
     r"(?:thanks|thank you)(?: (?:very much|so much|a lot|a ton|for (?:sorting|working) (?:this|that|it) out|for sorting that|for your help|"
     r"por (?:la|tu|su) ayuda))?|"
@@ -83,9 +83,10 @@ AMENDMENT = re.compile(r"\b(?:move|reschedule|switch|change|instead|later time|d
 WEEKDAYS = tuple("monday tuesday wednesday thursday friday saturday sunday".split())
 PREFIX = re.compile(r"^(?:(?:please )?(?:book(?: me)?(?: for)?|put me down for|sign me up for)|(?:please )?reserve|(?:please )?reserva(?:me)?(?: para)?|"
                     r"please|on|i(?:'d like| would like| want)(?: to (?:choose|go with|take))?|"
-                    r"i (?:prefer|choose|can do)|i(?:'ll| will) take|me (?:va|viene) bien|prefiero|elijo) ")
+                    r"i (?:prefer|choose|can do)|i(?:'ll| will) take|me (?:va|viene) bien|me encaja|para mi|prefiero|elijo) ")
 SUFFIX = re.compile(r"(?: works(?: for me)?| is (?:fine|good)(?: for me)?| sounds good| (?:would suit|suits) me| (?:is|would be) perfect(?: for me)?|"
-                    r" me (?:va|viene) bien)?(?: please| thanks| thank you)?$")
+                    r" me (?:va|viene) bien| me encaja| esta bien)?(?: please| thanks| thank you)?$")
+BOOK_ES = r"(?:res[eé]rva(?:d)?(?:lo|la|me|melo|mela)?|reserv(?:en|ad)(?:lo|la|me)?|ap[uú]nta(?:d)?me|confirmad(?:lo|la)?)"
 ORDINALS = ("first", "second", "third", "fourth", "fifth")
 CHANGE = re.compile(r"\b(?:move|reschedule|switch|change|actually|instead|"
                     r"cambia(?:r|lo|la|rlo|rla)?|mover(?:lo|la)?|pasar(?:lo|la)?|reprogramar|trasladar)\b")
@@ -102,7 +103,10 @@ def plain(message):
 
 
 def preference(text):
-    text = PREFIX.sub("", COURTESY.sub("", text))
+    text = COURTESY.sub("", text)
+    text = re.sub(rf"^(?:please )?{BOOK_ES}(?: para)? ", "", text)
+    text = re.sub(rf" (?:please )?{BOOK_ES}(?: please)?$", "", text)
+    text = re.sub(r"\b(?:la franja|el turno) (?:del|de la|de) ", "", PREFIX.sub("", text))
     return re.sub(r"^(?:the|el|la) ", "", SUFFIX.sub("", text))
 
 

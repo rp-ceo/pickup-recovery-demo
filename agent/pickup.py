@@ -8,8 +8,10 @@ from choices import asks_about_replacement, read_choice, requested_day
 from email_reply import current_reply
 from intent import CONFIRM_RETURN, PICKUP_PRICING, REPORTED_SCAN, SCAN_QUESTION, VISIT_QUESTIONS, asks_scan
 from intent import booking_concern, disputes_absence, explicit_intent, read_intent, unclear_custody
-from messages import SPANISH, answer_offer, checking_carrier, confirmed, language_help, offer_message
+from messages import SPANISH, answer_offer, checking_carrier, confirmed, language_help, offer_message, plain_spanish
 from messages import reply_language, shopper_message, simple_foreign_reply
+from parcel_identity import parcel_details, parcel_issue, reference_in, remaining_reference
+from service_questions import NO_PRINTER
 from states import State
 
 
@@ -51,6 +53,8 @@ class Case:
     last_reply: str = ""
     origin: str = None
     shown_slots: tuple = None
+    parcel_reference: str = None
+    repeat_payer: str = None
 
     def note(self, fact):
         if fact not in self.evidence:
@@ -84,7 +88,8 @@ def matches_choice(case, booking):
             and booking.get("window") == case.accepted_window and booking.get("start") == case.accepted_start
             and case.accepted_end and booking.get("end") == case.accepted_end
             and isinstance(booking.get("reference"), str) and booking["reference"].strip()
-            and (case.booking_reference is None or booking["reference"] == case.booking_reference))
+            and (case.booking_reference is None or booking["reference"] == case.booking_reference)
+            and (case.parcel_reference is None or booking.get("parcel_reference") == case.parcel_reference))
 
 
 def finish(case, tools, booking):
@@ -175,7 +180,7 @@ def present_windows(case, tools, *, refresh=False, choose_again=False, repeat_of
     if case.shown_slots == ():
         return case.reply(state, answer_offer(case, choice))
     notice = offer_message(case, changed, repeat_offer or choose_again, complaint)
-    if choice and (not changed or choice.answer in VISIT_QUESTIONS or choice.answer == "replacement_window"):
+    if choice and (not changed or choice.answer in VISIT_QUESTIONS | {"replacement_window", "cost", "Mobile label", "Printed label"}):
         notice = answer_offer(case, choice) + " " + notice
     result = case.reply(state, notice)
     if choice and choice.answer:
@@ -272,6 +277,60 @@ def observed_visit(case, record, now):
     return {key: record[key] for key in fields if key in record}
 
 
+def hold_identity(case, tools, intent, message):
+    wrong_return = intent == "return_mismatch"
+    reason = "Return mismatch" if wrong_return else "Partial collection"
+    action = ("Verify the correct return number and its pickup with the shopper." if wrong_return else
+              "Match the remaining parcel label to this return and check its collection status.")
+    withdrawn = case.state == State.RETURN_WITHDRAWN
+    case.parcel_reference = None
+    result = handoff(case, tools, reason, action)
+    task = tools.queue[case.case_id]
+    task["parcels"] = parcel_details(message)
+    if withdrawn:
+        task["needs_reconciliation"] = True
+    if wrong_return and reference_in(message):
+        reply, _ = identity_followup(case, tools, task, message)
+        due = tools.local_time(datetime.fromisoformat(task["update_due"]))
+        case.last_reply = reply + " " + shopper_message(case, "Review deadline", due=due.strftime("%H:%M %Z"))
+    if case.accepted_window:
+        case.last_reply += " " + shopper_message(case, "Visit still scheduled", window=case.accepted_window)
+    result["message"] = case.last_reply
+    return result
+
+
+def identity_followup(case, tools, task, message):
+    if parcel_issue(message, case.case_id) == "return_mismatch":
+        task["reason"] = "Return mismatch"
+        task["next_step"] = "Verify the correct return number and its pickup with the shopper."
+    details = task["parcels"]
+    details.update(parcel_details(message))
+    if task["reason"] == "Return mismatch":
+        reference = reference_in(message)
+        if reference and reference != case.case_id:
+            details["reported_reference"] = reference
+            task["next_step"] = f"Verify the shopper’s return reference {reference} before arranging a pickup."
+        if "reported_reference" in details:
+            return shopper_message(case, "Return reference received", reference=details["reported_reference"]), None
+        return shopper_message(case, "Return mismatch"), None
+    reference = remaining_reference(message)
+    if reference:
+        details["reported_reference"] = reference
+        if not case.accepted_window and not task.get("needs_reconciliation") and tools.matches_remaining_parcel(case.case_id, reference):
+            return shopper_message(case, "Parcel matched", reference=reference), reference
+        task["needs_reconciliation"] = True
+        return shopper_message(case, "Unmatched parcel", reference=reference), None
+    followup = explicit_intent(message)
+    if (followup in {"already_collected", "withdraw_return", "cancel", "address_change", "parcel_unavailable", "money",
+                     "repeat_miss", "human", "courier_en_route", "visit_dispute", "label_requirements", "arrival_text", "arrival_access"}
+            or booking_concern(message) or unclear_custody(message)):
+        task["needs_reconciliation"] = True
+        task["next_step"] = "Reconcile the latest shopper report and parcel scans before offering another visit."
+    if details.get("remaining"):
+        return shopper_message(case, "Remaining label", remaining=details["remaining"]), None
+    return shopper_message(case, "Partial collection"), None
+
+
 def update_open_review(case, tools, message=""):
     task = tools.queue[case.case_id]
     reply = case.last_reply
@@ -297,8 +356,40 @@ def update_open_review(case, tools, message=""):
             reply = shopper_message(case, "Review updated")
             if case.support_reviewing_visit:
                 next_step = "Review the updated carrier record with the shopper before arranging another visit."
+    if task["reason"] == "Arrival contact" and message and explicit_intent(message) == "arrival_text":
+        task["reason"] = "Arrival text"
+        next_step = "Ask dispatch to confirm a text on arrival for this stop and tell the shopper."
+        reply = shopper_message(case, "Arrival text")
+        if task.get("update_due") and tools.now < datetime.fromisoformat(task["update_due"]):
+            due = tools.local_time(datetime.fromisoformat(task["update_due"]))
+            reply += " " + shopper_message(case, "Review deadline", due=due.strftime("%H:%M %Z"))
+    if "parcels" in task and message:
+        reply, verified = identity_followup(case, tools, task, message)
+        if verified and "unverified" not in observation:
+            case.parcel_reference = verified
+            case.note("verified remaining parcel " + verified)
+            tools.log("support.close_parcel_review", case.case_id, dict(task["parcels"]))
+            del tools.queue[case.case_id]
+            case.state = State.OPEN
+            case.waiting_since = None
+            record = tools.lookup(case.case_id)
+            result = check_exceptions(case, tools, "", None, record) or check_visit(case, tools, record)
+            if result is None:
+                result = present_windows(case, tools, repeat_offer=True)
+            if case.offered:
+                case.last_reply = reply + " " + result["message"]
+                result["message"] = case.last_reply
+            return result
+        if verified:
+            reply = shopper_message(case, "Unmatched parcel", reference=verified)
+        next_step = task["next_step"]
+        if case.accepted_window:
+            reply += " " + shopper_message(case, "Visit still scheduled", window=case.accepted_window)
+        if "update_due" in task and not task.get("update_delivered_at") and tools.now < datetime.fromisoformat(task["update_due"]):
+            due = tools.local_time(datetime.fromisoformat(task["update_due"]))
+            reply += " " + shopper_message(case, "Review deadline", due=due.strftime("%H:%M %Z"))
     day = requested_day(message)
-    if day and case.accepted_window and observation.get("status") in {"scheduled", "missed"}:
+    if "parcels" not in task and day and case.accepted_window and observation.get("status") in {"scheduled", "missed"}:
         next_step = (f"Check whether the earlier visit can be moved to {day}. "
                      "Confirm the change before closing this request.")
         reply = shopper_message(case, "Amendment under review", window=case.accepted_window, day=day)
@@ -337,9 +428,14 @@ def after_confirmation(case, tools, message, new_message, new_request, classify)
     scan_question = new_request and asks_scan(message)
     detail_question = new_request and (asks_booking_details(message) or scan_question)
     intent = None
+    service = None
     if new_request and not detail_question:
         intent = classify(message)
-        detail_question = ((intent in VISIT_QUESTIONS and not booking_concern(message)
+        service, held = service_answer(case, tools, intent, message)
+        if held:
+            return held
+        detail_question = (service is not None or intent == "pickup_price"
+                           or (intent in VISIT_QUESTIONS and not booking_concern(message)
                             and not unclear_custody(message) and not change_after_booking(message, case.accepted_start))
                            or (intent == "booking_details" and can_read_booking(message)
                                and explicit_intent(message) is None))
@@ -353,6 +449,9 @@ def after_confirmation(case, tools, message, new_message, new_request, classify)
                            "Check the current booking and its confirmation before replying to the shopper.")
         if case.collection_scan_observed_at is not None:
             return case.reply(State.RESOLVED, shopper_message(case, "Collection on record"))
+        if service or intent == "pickup_price":
+            answer = shopper_message(case, service or "Booked price")
+            return case.reply(State.RESOLVED, answer + " " + confirmed(case, booking))
         window_ended = case.accepted_end and tools.now >= datetime.fromisoformat(case.accepted_end)
         if window_ended and intent == "visit_status":
             return handoff(case, tools, "Replacement window ended", "Check the booked visit with dispatch before arranging another pickup.")
@@ -420,7 +519,8 @@ def check_request(case, tools, message, intent):
                        "Look up the refund timeline for this return and update the shopper.",
                        "Returns Support")
     pickup_intents = {"complaint", "pickup", "money", "courier_en_route", "repeat_miss", "address_change",
-                      "already_collected", "partial_collection", "visit_update", "visit_dispute"}
+                      "already_collected", "partial_collection", "return_mismatch", "visit_update", "visit_dispute",
+                      "pickup_price", "arrival_text", "arrival_access", "label_requirements"}
     needs_clarification = intent not in pickup_intents and intent not in VISIT_QUESTIONS
     if needs_clarification and (case.state == State.NEEDS_CLARIFICATION or (case.state == State.OPEN and message)):
         if case.state != State.NEEDS_CLARIFICATION or case.waiting_since is None:
@@ -450,10 +550,8 @@ def check_exceptions(case, tools, message, intent, record):
         case.support_reviewing_visit = True
         return handoff(case, tools, "New pickup details",
                        "Check the shopper's update and who has the parcel before arranging a replacement.")
-    if intent == "partial_collection":
-        case.support_reviewing_visit = True
-        return handoff(case, tools, "Partial collection",
-                       "Match the parcels to their return and check the scans before scheduling another visit.")
+    if intent in {"partial_collection", "return_mismatch"}:
+        return hold_identity(case, tools, intent, message)
     if intent == "address_change":
         return handoff(case, tools, "Shopper reports address change",
                        "Verify the corrected address with the shopper and carrier before issuing a fresh "
@@ -486,6 +584,28 @@ def check_exceptions(case, tools, message, intent, record):
         return handoff(case, tools, "Repeated shopper misses",
                        "Verify the reported multiple attempts with the carrier and agree the next step "
                        "with the shopper.")
+
+
+def service_answer(case, tools, intent, message):
+    if intent == "label_requirements":
+        method = tools.label_method(case.case_id)
+        if method == "mobile_qr":
+            return "Mobile label", None
+        if method == "printed_label" and not NO_PRINTER.search(plain_spanish(message).replace("’", "'")):
+            return "Printed label", None
+        reason = "No printer" if method == "printed_label" else "Label policy"
+        action = "Confirm whether the carrier can scan a phone QR code at this stop or offer a printer-free return."
+    elif intent in {"arrival_text", "arrival_access"}:
+        reason = "Arrival text" if intent == "arrival_text" else "Arrival contact"
+        action = ("Ask dispatch to confirm a text on arrival for this stop and tell the shopper."
+                  if intent == "arrival_text" else "Agree an accessible arrival signal with the shopper and dispatch.")
+    else:
+        return None, None
+    held = handoff(case, tools, reason, action)
+    if case.accepted_window:
+        case.last_reply += " " + shopper_message(case, "Visit still scheduled", window=case.accepted_window)
+        held["message"] = case.last_reply
+    return None, held
 
 
 def check_visit(case, tools, record):
@@ -534,7 +654,8 @@ def check_visit(case, tools, record):
         return handoff(case, tools, "Unknown number of misses",
                        "Confirm the number of missed attempts with the carrier before offering another "
                        "pickup.")
-    if not tools.free_rebook_allowed(case.case_id):
+    case.repeat_payer = tools.approved_payer(case.case_id)
+    if not case.repeat_payer:
         return handoff(case, tools, "Repeat pickup funding",
                        "Obtain the applicable approval and quote before asking the shopper to accept.",
                        "Merchant Operations")
@@ -543,6 +664,9 @@ def check_visit(case, tools, record):
 
 def decide(case, tools, message, selected_slot, offer_number, replay, classify):
     new_request = bool(message and not replay and not is_acknowledgement(case, message))
+    identity = parcel_issue(message, case.case_id) if new_request else None
+    if identity and case.state != State.HUMAN_REVIEW:
+        return hold_identity(case, tools, identity, message)
     changed_slot = selected_slot is not None and selected_slot != case.accepted_slot
     if case.state in {State.RESOLVED, State.BOOKING_QUESTION}:
         if changed_slot:
@@ -575,6 +699,8 @@ def decide(case, tools, message, selected_slot, offer_number, replay, classify):
     intent = ("unknown" if language else reader(message)) if message else None
     if intent == "unknown" and disputes_absence(message):
         intent = "visit_dispute"
+    if intent == "pickup_price" and choice.answer != "conditional_cost":
+        choice = Reply(True, answer="cost")
     if intent in {"withdraw_return", "parcel_unavailable"}:
         if intent == "withdraw_return" and explicit_intent(message) == "withdraw_return":
             return case.reply(State.RETURN_WITHDRAWN, shopper_message(case, "Return withdrawn"))
@@ -597,6 +723,11 @@ def decide(case, tools, message, selected_slot, offer_number, replay, classify):
     exception = check_exceptions(case, tools, message, intent, record)
     if exception is not None:
         return exception
+    answer, hold = service_answer(case, tools, intent, message)
+    if hold:
+        return hold
+    if answer:
+        choice = Reply(True, answer=answer)
     conflicting_button = selected_slot is not None and choice.slot != selected_slot
     unfamiliar_change = language and not simple_foreign_reply(message, language)
     if case.offered and new_request and (conflicting_button or (booking_concern(message) and not price_checked and choice.answer != "paused") or unfamiliar_change):
@@ -619,7 +750,7 @@ def decide(case, tools, message, selected_slot, offer_number, replay, classify):
         case.reply(State.AWAITING_REPLY, shopper_message(case, "Offer ended"))
     if case.state == State.AWAITING_REPLY:
         if from_shopper:
-            return present_windows(case, tools, refresh=True, choice=choice if intent in VISIT_QUESTIONS else None)
+            return present_windows(case, tools, refresh=True, choice=choice if choice.answer else None)
         return case.reply(State.AWAITING_REPLY, case.last_reply)
     complaint = message if intent == "complaint" else None
     if case.offered and new_request and not choice.discusses_offer:
@@ -652,7 +783,7 @@ def book_choice(case, tools, choice, selected_slot, offer_number, replay, compla
     case.note(f"shopper explicitly accepted {selected_slot}: {case.offered[selected_slot]}")
     try:
         booking = tools.book_once(case.case_id, selected_slot, case.offered[selected_slot],
-                                  case.offered_starts[selected_slot], case.offered_ends[selected_slot])
+                                  case.offered_starts[selected_slot], case.offered_ends[selected_slot], case.parcel_reference)
     except PermissionError:
         case.accepted_slot = case.accepted_window = case.accepted_start = case.accepted_end = None
         return handoff(case, tools, "Permission changed",
