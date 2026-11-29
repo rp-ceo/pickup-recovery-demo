@@ -102,7 +102,8 @@ const liveInbox = (() => {
         proof = 'Rules alone would ask what happened.';
       else if (d.comparison?.state === 'OFFERED' && d.state === 'HUMAN_REVIEW')
         proof = 'Rules alone would still offer pickup times.';
-      else if (d.comparison?.state === d.state) proof = 'The same decision was possible with the rules alone.';
+      else if (d.comparison?.state === d.state && d.comparison.message === d.message)
+        proof = 'The rules alone gave the same reply.';
     } else proof = earlierReading;
     get('proof').textContent = proof; get('proof').hidden = !proof;
   }
