@@ -591,7 +591,7 @@ body:has(#guide[open])::after{content:"";display:block;height:55vh}
     if (location.protocol === 'file:') {fail();return;}
     get('status').textContent = 'Loading the case on this device…';
     if (!worker) {
-      try { worker = new Worker(new URL('live/worker.js?v=c19cc69803d2',document.baseURI)); }
+      try { worker = new Worker(new URL('live/worker.js?v=1564f3b49987',document.baseURI)); }
       catch {fail();return;}
       worker.onerror = fail;
       worker.onmessage = ({data}) => {

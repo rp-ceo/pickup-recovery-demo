@@ -30,6 +30,8 @@ class PickupFollowupTests(unittest.TestCase):
                     revision = inbox.case.offer_number
                     response = inbox.respond(email)
                     self.assertEqual(response["reason"], "Partial collection")
+                    if email.startswith(("El teclado", "Solo quiero")):
+                        self.assertIn("etiqueta", response["body"])
                     self.assertEqual(response["offer"], {})
                     self.assertIn("support.handoff", [c["tool"] for c in response["calls"]])
                     if button:
