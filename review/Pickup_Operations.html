@@ -943,6 +943,7 @@ openCase();
   function tourSteps() {
     const live = !el('live-desk').hidden;
     const before = el('mode-before').getAttribute('aria-current') === 'page';
+    const custom = !el('ticket-controls').hidden;
     const closed = el('live-form').hidden, offline = !el('live-failure').hidden;
     const composer = closed ? '#conversation-title' : offline ? '#live-failure' : '#live-form';
     let shopperTip = 'Your messages appear on the right. The agent replies on the left. Write in your own words or use a suggested reply.';
@@ -950,7 +951,7 @@ openCase();
     if (offline) shopperTip = 'Open the recorded story to follow the exchange, or open the online demo to write your own reply.';
     return [
       ['.case-switch','A missed home pickup',
-       'A shopper waited at home and still has the parcel. Help them arrange a new pickup, or choose Before the visit to catch a problem before the driver leaves.'],
+       'After a missed pickup, the agent offers new times when the carrier confirms the miss. Before the visit shows how it checks a missing address detail.'],
       [live ? composer : '.playback',live ? 'You’re the shopper' : 'Follow the shopper',
        live ? shopperTip
             : 'Press Play to follow the exchange. When the story pauses, choose what happens next.'],
@@ -960,8 +961,11 @@ openCase();
       [live ? '#live-desk .decision-strip' : '#desk-lane','Why the agent acts',
        before ? 'See what triggered the check and what can safely change. An address update needs the shopper’s approval and a receipt from the carrier.'
               : 'AI can recognise a missed pickup even if the shopper only says the box is still by the door. The agent checks the carrier record before offering a time.'],
+      [custom ? '#ticket-controls' : '#try-ticket',custom ? 'Change the carrier record' : 'Try your own ticket',
+       custom ? 'Write your first email, then switch the carrier record here. The demo runs the same email again and shows how rules alone would reply.'
+              : 'Start with a blank shopper email. Compare the agent’s reply with rules alone, then change the carrier record to see what changes.'],
       ['#browse','Try another story',
-       'Other cases includes conflicting accounts, a silent carrier and delays. You can reopen this guide at any time.']
+       'Explore a silent carrier or a disputed visit. Choose Quick guide any time to see these steps again.']
     ];
   }
   function layout() {
@@ -1034,6 +1038,7 @@ openCase();
   window.addEventListener('resize',updatePosition);
   window.addEventListener('scroll',updatePosition,{passive:true});
   window.addEventListener('hashchange',()=>{if (dialog.open) dialog.close();});
+  open();
 })();
 </script>
 </body></html>
