@@ -163,6 +163,7 @@ footer>span{flex:none}
 .decision-strip h3{font-size:12px;color:#aedfff}
 .decision-strip>div:first-child h3{color:#22567c}
 .decision-strip p{font-size:15px;line-height:1.35;margin-top:3px}
+#live-proof{color:#315874;font-size:12px;line-height:1.35;margin-top:4px}
 #live-details{margin:0;padding:7px 18px;color:#365570;font-size:12px}
 #live-details summary{cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 #live-trace{margin:7px 0;font-size:13px}
@@ -170,3 +171,12 @@ footer>span{flex:none}
 #live-trace pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:200px;overflow:auto;background:#f1f5f9;padding:10px}
 @media(max-width:690px){.inbox-grid{grid-template-columns:1fr}.conversation{border-right:0}.dispatch{padding:0 0 6px;border-top:1px solid var(--line)}.conversation-head{padding:8px 12px 5px}#live-thread{height:clamp(215px,33vh,300px);padding:6px 12px 10px}#live-form{padding:8px 12px}#live-carrier{max-height:140px;padding:3px 13px}#live-carrier li{padding-bottom:7px}.decision-strip>div{padding:9px 12px}.decision-strip p{font-size:13px}.case-switch{margin-bottom:9px}.case-switch a{padding:6px 10px}.intro{margin:13px 0}.intro p{font-size:13px}.dispatch h3{font-size:14px}}
 @media(max-width:690px){#live-thread:not(:has(> :nth-child(3))){height:auto;min-height:175px;max-height:355px}}
+
+@media(max-width:690px){
+  #live-desk{display:grid}
+  #live-desk .inbox-grid{display:contents}
+  #live-desk .conversation{order:1}
+  #live-desk .decision-strip{order:2}
+  #live-desk .dispatch{order:3}
+  #live-details{order:4}
+}

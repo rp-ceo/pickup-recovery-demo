@@ -173,6 +173,7 @@ footer>span{flex:none}
 .decision-strip h3{font-size:12px;color:#aedfff}
 .decision-strip>div:first-child h3{color:#22567c}
 .decision-strip p{font-size:15px;line-height:1.35;margin-top:3px}
+#live-proof{color:#315874;font-size:12px;line-height:1.35;margin-top:4px}
 #live-details{margin:0;padding:7px 18px;color:#365570;font-size:12px}
 #live-details summary{cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 #live-trace{margin:7px 0;font-size:13px}
@@ -180,6 +181,15 @@ footer>span{flex:none}
 #live-trace pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:200px;overflow:auto;background:#f1f5f9;padding:10px}
 @media(max-width:690px){.inbox-grid{grid-template-columns:1fr}.conversation{border-right:0}.dispatch{padding:0 0 6px;border-top:1px solid var(--line)}.conversation-head{padding:8px 12px 5px}#live-thread{height:clamp(215px,33vh,300px);padding:6px 12px 10px}#live-form{padding:8px 12px}#live-carrier{max-height:140px;padding:3px 13px}#live-carrier li{padding-bottom:7px}.decision-strip>div{padding:9px 12px}.decision-strip p{font-size:13px}.case-switch{margin-bottom:9px}.case-switch a{padding:6px 10px}.intro{margin:13px 0}.intro p{font-size:13px}.dispatch h3{font-size:14px}}
 @media(max-width:690px){#live-thread:not(:has(> :nth-child(3))){height:auto;min-height:175px;max-height:355px}}
+
+@media(max-width:690px){
+  #live-desk{display:grid}
+  #live-desk .inbox-grid{display:contents}
+  #live-desk .conversation{order:1}
+  #live-desk .decision-strip{order:2}
+  #live-desk .dispatch{order:3}
+  #live-details{order:4}
+}
 </style>
 </head>
 <body>
@@ -257,7 +267,7 @@ footer>span{flex:none}
         </section>
       </div>
       <section class="decision-strip" aria-label="Agent decision" aria-live="polite">
-        <div><h3 id="live-method">Reading the message</h3><p id="live-meaning"></p></div>
+        <div><h3 id="live-method">Reading the message</h3><p id="live-meaning"></p><p id="live-proof" hidden></p></div>
         <div><h3>Agent action</h3><p id="live-action"></p></div>
       </section>
       <details id="live-details"><summary>Inspect this decision</summary><div id="live-trace"></div></details>
@@ -290,6 +300,15 @@ footer>span{flex:none}
   };
   let worker, timeout, setup, pending, ready = false, busy = false, session = 0;
   const seen = new Map();
+  let earlierReading = '';
+  const questions = {
+    earliest:'The shopper asked which window starts first.', first_end:'The shopper asked which window finishes first.',
+    alternatives:'The shopper ruled out an offered time.', times:'The shopper is checking the available times.',
+    paused:'The shopper asked us to wait.', conditional:'The shopper needs a more specific time.',
+    conflicting_choice:'The shopper both accepted and declined the same time.', cost:'The shopper asked about the price.',
+    offered_only:'The shopper is checking whether a visit is booked.', attempts:'The shopper asked about previous visits.',
+    unavailable_day:'The requested day is outside the offer.'
+  };
   function make(tag, text, cls) {
     const item = document.createElement(tag);
     if (text !== undefined) item.textContent = text;
@@ -337,16 +356,37 @@ footer>span{flex:none}
   function explain(d) {
     if (d.before) return [d.used_model ? 'AI interpretation' : 'Booking check',d.meaning,d.action];
     const method = d.used_model ? 'AI interpretation' : d.selected ? 'Shopper’s choice' : 'Booking check';
-    const meaning = d.used_model ? readings[d.reading] || d.reading.replaceAll('_',' ')
-      : d.selected ? 'The shopper chose window ' + d.selected + '.' : d.method;
+    let meaning = d.used_model ? readings[d.reading] || d.reading.replaceAll('_',' ') : questions[d.answer] || d.method;
+    if (!d.used_model && d.selected && d.window) meaning = 'The shopper chose ' + d.window + '.';
+    else if (!d.used_model && d.reason === 'Shopper reports address change') meaning = 'The shopper says the pickup address has changed.';
+    else if (!d.used_model && d.reason === 'Shopper reports collection') meaning = 'The shopper says the parcel has already been collected.';
+    else if (!d.used_model && d.state === 'OFFERED' && d.had_offer && !d.answer) meaning = 'The reply does not identify a window to book.';
+    const terms = d.calls.find(c=>c.tool === 'merchant.check_rebooking_permission')?.result;
+    const payer = terms?.payer === 'merchant' ? 'The store' : terms?.payer === 'carrier' ? 'The carrier' : '';
     let action = d.review || d.body;
     if (d.reason === 'Shopper reports address change') action = 'Stop booking. Ask Support to verify the address.';
     else if (d.reason === 'Shopper marked unavailable') action = 'Give Support both accounts before arranging another visit.';
+    else if (d.reason === 'Shopper reports collection') action = 'Check the collection scan before sending another driver.';
+    else if (d.state === 'OFFERED' && d.answer === 'alternatives') action = 'Show the remaining options and wait for a new choice.';
+    else if (d.state === 'OFFERED' && ['first_end','earliest','times'].includes(d.answer)) action = 'Answer from the carrier’s windows. Wait for a choice.';
     else if (d.state === 'OFFERED') action = d.had_offer ? 'Keep the times open until the shopper chooses.'
       : 'Offer the free windows approved by the store.';
-    else if (d.state === 'RESOLVED') action = d.previous_booking ? 'Keep the existing booking.' : 'Send the carrier’s confirmed time to the shopper.';
+    else if (d.state === 'RESOLVED') action = d.previous_booking ? 'Keep the existing booking.' : (terms?.approved && payer ? payer + ' covers this window. ' : '') + 'The carrier confirmed the booking.';
     else if (d.state === 'NEEDS_CLARIFICATION') action = 'Ask a follow-up before changing the booking.';
     return [method,meaning,action];
+  }
+  function showContribution(d) {
+    let proof = '';
+    if (d.used_model) {
+      earlierReading = d.reading === 'pickup' ? 'Earlier, AI recognised a missed collection.'
+        : 'Earlier AI reading · ' + (readings[d.reading] || d.meaning || '');
+      if (d.comparison?.state === 'NEEDS_CLARIFICATION' && d.state === 'OFFERED')
+        proof = 'Rules alone would ask what happened.';
+      else if (d.comparison?.state === 'OFFERED' && d.state === 'HUMAN_REVIEW')
+        proof = 'Rules alone would still offer pickup times.';
+      else if (d.comparison?.state === d.state) proof = 'The same decision was possible with the rules alone.';
+    } else proof = earlierReading;
+    get('proof').textContent = proof; get('proof').hidden = !proof;
   }
   function details(d) {
     const trace = get('trace'); trace.replaceChildren(); get('details').open = false;
@@ -387,7 +427,7 @@ footer>span{flex:none}
   const pause = ms => new Promise(resolve => setTimeout(resolve,matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms));
   async function present(d, turn) {
     const [method,meaning,action] = explain(d);
-    get('method').textContent = method; get('meaning').textContent = meaning;
+    get('method').textContent = method; get('meaning').textContent = meaning; showContribution(d);
     get('action').textContent = d.calls.some(c=>c.tool.startsWith('carrier.')) ? 'Checking with the carrier…' : 'Preparing the reply…';
     progress('Pickup agent is typing');
     await pause(850);
@@ -423,12 +463,12 @@ footer>span{flex:none}
     activeWindows.forEach(b=>{b.disabled = true;}); activeWindows = [];
     get('choices').replaceChildren(); get('details').hidden = true;
     message('Shopper',email); progress('Reading your reply');
-    get('method').textContent = 'Reading the reply'; get('meaning').textContent = '';
+    get('proof').hidden = true; get('method').textContent = 'Reading the reply'; get('meaning').textContent = '';
     get('action').textContent = 'Checking this return…';
     input.value = ''; request('email',email);
   }
   function start(next) {
-    setup = next; session++; ready = busy = false; seen.clear(); form.hidden = false;
+    setup = next; earlierReading = ''; get('proof').hidden = true; session++; ready = busy = false; seen.clear(); form.hidden = false;
     clearTimeout(timeout); activeWindows = []; thread.replaceChildren();
     get('carrier').replaceChildren(); get('empty').hidden = false; get('choices').replaceChildren();
     get('details').hidden = true; get('failure').hidden = true; input.value = '';
@@ -442,7 +482,7 @@ footer>span{flex:none}
     if (location.protocol === 'file:') {fail();return;}
     get('status').textContent = 'Loading the case on this device…';
     if (!worker) {
-      try { worker = new Worker(new URL('live/worker.js?v=0f59ecc5f592',document.baseURI)); }
+      try { worker = new Worker(new URL('live/worker.js?v=74613152eeff',document.baseURI)); }
       catch {fail();return;}
       worker.onerror = fail;
       worker.onmessage = ({data}) => {

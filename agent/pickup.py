@@ -50,6 +50,7 @@ class Case:
     first_notice_failure_at: datetime = None
     last_reply: str = ""
     origin: str = None
+    shown_slots: tuple = None
 
     def note(self, fact):
         if fact not in self.evidence:
@@ -61,6 +62,7 @@ class Case:
 
     def reply(self, state, message):
         if state not in ACTIVE_OFFER:
+            self.shown_slots = None
             self.offered.clear()
             self.offered_starts.clear()
             self.offered_ends.clear()
@@ -169,6 +171,9 @@ def present_windows(case, tools, *, refresh=False, choose_again=False, repeat_of
         state = State.SLOT_CHANGED
     elif choose_again:
         state = State.NEEDS_SLOT_CHOICE
+    case.shown_slots = choice.windows if choice and choice.answer == "alternatives" and not changed else None
+    if case.shown_slots == ():
+        return case.reply(state, answer_offer(case, choice))
     notice = offer_message(case, changed, repeat_offer or choose_again, complaint)
     if choice and not changed:
         notice = answer_offer(case, choice) + " " + notice
@@ -551,7 +556,7 @@ def decide(case, tools, message, selected_slot, offer_number, replay, classify):
         message, selected_slot, offer_number, new_request = "", None, None, False
     language = reply_language(message)
     choice = Reply() if language else read_choice(case, message)
-    offer_read = choice.slot or (choice.discusses_offer and choice.answer not in {"times", "earliest", "unavailable_day", "conditional"})
+    offer_read = choice.slot or (choice.discusses_offer and choice.answer not in {"times", "earliest", "first_end", "unavailable_day", "conditional"})
     reader = read_intent if offer_read or not new_request or asks_booking_details(message) else classify
     intent = ("unknown" if language else reader(message)) if message else None
     if intent == "unknown" and disputes_absence(message):

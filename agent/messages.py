@@ -29,10 +29,11 @@ def window_label(window, language):
 
 def offer_message(case, changed, show_again, complaint):
     spanish = case.language == "es"
-    windows = [f"{slot}: {window_label(window, case.language)}" for slot, window in case.offered.items()]
+    slots = case.offered if case.shown_slots is None else case.shown_slots
+    windows = [f"{slot}: {window_label(case.offered[slot], case.language)}" for slot in slots]
     choices = (" o " if spanish else " or ").join(windows)
     if case.offer_number > 1:
-        codes = (" o " if spanish else " or ").join(f"{slot}/{case.offer_number}" for slot in case.offered)
+        codes = (" o " if spanish else " or ").join(f"{slot}/{case.offer_number}" for slot in slots)
         instructions = (f"{choices}. Responde {codes} o pulsa el botón de la nueva opción."
                         if spanish else f"{choices}. Reply {codes}, or select a button on the updated offer.")
     else:
@@ -429,6 +430,8 @@ def answer_offer(case, choice):
     if choice.answer == "unavailable_day":
         return ("Ese día no está entre las opciones del transportista." if spanish else
                 "The carrier hasn't offered that day. These are the available windows.")
+    if choice.answer == "first_end" and labels:
+        return ("La franja que termina antes es " if spanish else "This window finishes first: ") + options + "."
     if choice.answer == "earliest" and labels:
         return ("La primera franja es " if spanish else "The earliest window is ") + options + "."
     if choice.answer == "alternatives":

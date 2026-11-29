@@ -64,15 +64,17 @@ class LiveInbox:
             shadow_case, shadow_tools = baseline
             otherwise = handle(shadow_case, shadow_tools, email.strip(), message_id=str(self.turn))
             comparison = {"state": shadow_case.state.value, "message": otherwise["message"]}
+        conversation = self.conversation(result["message"])
         return {"comparison": comparison, "impact": self.impact(), "reading": suggested, "method": method, "used_model": used_model, "state": self.case.state.value,
                 "selected": choice.slot, "answer": choice.answer, "had_offer": previous_offer,
-                "previous_booking": previous_booking, **self.conversation(result["message"]),
+                "previous_booking": previous_booking, **conversation,
                 "message": result["message"], "calls": calls, "review": task["next_step"] if task else None,
                 "reason": task["reason"] if task else None, "window": self.case.accepted_window,
                 "bookings": len(self.tools.bookings), "reference": self.case.booking_reference}
 
     def conversation(self, message):
-        options = {key: window_label(value, self.case.language) for key, value in self.case.offered.items()}
+        slots = self.case.offered if self.case.shown_slots is None else self.case.shown_slots
+        options = {key: window_label(self.case.offered[key], self.case.language) for key in slots}
         body = message
         if options:
             instructions = offer_message(self.case, False, True, None)

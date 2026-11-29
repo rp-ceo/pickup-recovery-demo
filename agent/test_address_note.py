@@ -39,6 +39,30 @@ class AddressNoteTests(unittest.TestCase):
         self.assertNotEqual(self.case.respond("yes")["state"], "DONE")
         self.assertEqual(self.case.dispatch.note, "")
 
+    def test_complete_address_then_conversational_consent(self):
+        result = self.case.respond("Hello! We live in unit 13D at 18 Market St.")
+        self.assertEqual(result["state"], "CONFIRM_UNIT")
+        for question in ("Does this affect my window?", "Will my pickup time stay the same?"):
+            result = self.case.respond(question)
+            self.assertIn("13D", result["body"])
+            self.assertFalse(result["calls"])
+        self.case.respond("Yes, that’s correct. Please pass it on.")
+        self.assertEqual(self.case.dispatch.note, "18 Market Street, Flat 13D")
+
+    def test_qualified_consent_cannot_update_dispatch(self):
+        for response in ("Yes, but wait.", "Sure?", "Go ahead only if it's free."):
+            case = BeforeVisit(self.reader)
+            case.open()
+            case.respond("flat 12C")
+            case.respond(response)
+            self.assertEqual(case.dispatch.note, "")
+
+    def test_another_street_requires_a_coverage_check(self):
+        result = self.case.respond("We live at 72 Willow Lane now, unit 6A.")
+        self.assertEqual(result["state"], "REVIEW")
+        self.assertFalse(result["used_model"])
+        self.assertEqual(self.case.dispatch.note, "")
+
     def test_other_street_and_questions_are_not_flat_numbers(self):
         for text in ("8 River St, flat 4B", "Maybe flat 4B?", "not flat 4B", "flat 4B or 5C"):
             self.assertIsNone(read_unit(text))

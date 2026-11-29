@@ -42,6 +42,7 @@ SECOND_REQUEST = re.compile(r"\b(?:but|if|instead|actually|unless|also|and|or|ex
 OFFER_QUESTION = re.compile(r"^(?:what|which|how|when|is|are|can|could|would|does|"
                             r"cuando|como|que|cual|puedo|podemos|esta disponible)\b")
 EARLIEST = re.compile(r"\b(?:earlier|earliest|soonest|comes first|starts first|happens first|primero|mas temprano)\b")
+EARLIEST_END = re.compile(r"\b(?:ends?|finishes?) (?:first|earliest|soonest)\b")
 DECLINE = re.compile(r"(?:(?:the |el )?(" + WEEKDAY + r") (?:doesn't work|does not work|"
                      r"isn't good|is no good|no me (?:va|viene) bien)(?: for me)?|"
                      r"(?:i can.t (?:do|make)|no puedo el) (" + WEEKDAY + r"))")
@@ -72,7 +73,10 @@ OFFER_STATUS = re.compile(rf"is (?:{WEEKDAY}|(?:option|slot) [ab]) (?:already )?
 PAUSE = re.compile(r"(?:(?:please )?(?:hold off|wait)(?: for now| for a moment| until (?:i|we) confirm)?|"
                   r"(?:please )?(?:do not|don't) book (?:anything|it)(?: yet| for now))")
 UNCERTAIN_DAY = re.compile(rf"{WEEKDAY} (?:might|may|could) work(?: for me)?")
-EXCLUDE_DAY = re.compile(rf"(?:just to be clear )?(?:not|(?:do not|don't) book) (?:on )?({WEEKDAY})")
+EXCLUDE_DAY = re.compile(rf"(?:just to be clear )?(?:not|(?:do not|don't) book|i (?:can't|cannot|can not) (?:do|make)) "
+                         rf"(?:on )?({WEEKDAY})(?: (morning|afternoon|evening))?")
+ASK_ALTERNATIVE = re.compile(r"(?:what (?:else|other (?:times|slots|windows)) (?:is available|do you have)|"
+                             r"(?:are there|do you have) (?:any )?(?:alternatives|other (?:times|slots|windows)))")
 AMENDMENT = re.compile(r"\b(?:move|reschedule|switch|change|instead|later time|different (?:day|time)|"
                        r"(?:can.t|cannot|can not) (?:make|do|be home|be in)|won.t be (?:home|there)|doesn.t work|not available|"
                        r"cambiar|reprogramar|no puedo|no me va bien)\b")
@@ -80,7 +84,7 @@ WEEKDAYS = tuple("monday tuesday wednesday thursday friday saturday sunday".spli
 PREFIX = re.compile(r"^(?:(?:please )?(?:book(?: me)?(?: for)?|put me down for|sign me up for)|(?:please )?reserve|(?:please )?reserva(?:me)?(?: para)?|"
                     r"please|on|i(?:'d like| would like| want)(?: to (?:choose|go with|take))?|"
                     r"i (?:prefer|choose|can do)|i(?:'ll| will) take|me (?:va|viene) bien|prefiero|elijo) ")
-SUFFIX = re.compile(r"(?: works(?: for me)?| is (?:fine|good)| sounds good| (?:is|would be) perfect(?: for me)?|"
+SUFFIX = re.compile(r"(?: works(?: for me)?| is (?:fine|good)| sounds good| (?:would suit|suits) me| (?:is|would be) perfect(?: for me)?|"
                     r" me (?:va|viene) bien)?(?: please| thanks| thank you)?$")
 ORDINALS = ("first", "second", "third", "fourth", "fifth")
 CHANGE = re.compile(r"\b(?:move|reschedule|switch|change|actually|instead|"
@@ -184,6 +188,12 @@ def normalize_word(word):
     return word
 
 
+def part_of_day(start):
+    if start.hour < 12:
+        return "morning"
+    return "afternoon" if start.hour < 16 else "evening"
+
+
 def read_choice(case, message):
     if not case.offered:
         return Reply()
@@ -194,23 +204,26 @@ def read_choice(case, message):
     body = re.sub(r"(?im)^\s*p\.?s[.:]\s*", "", message)
     clauses = [plain(part) for part in re.split(r"[.!;\n]+", body) if part.strip()]
     excluded = set()
+    has_decline = False
     requests = []
     for clause in clauses:
         decline = EXCLUDE_DAY.fullmatch(clause)
         if decline:
-            excluded.add(decline[1][:3])
+            has_decline = True
+            excluded.update(slot for slot, start in case.offered_starts.items()
+                            if start.strftime("%a").lower() == decline[1][:3]
+                            and (not decline[2] or decline[2] == part_of_day(start)))
         elif not ADDRESS_OK.fullmatch(clause):
             requests.append(clause)
-    if len(requests) == 1 and (excluded or len(requests) != len(clauses)):
+    if has_decline and all(ASK_ALTERNATIVE.fullmatch(q) for q in requests):
+        return Reply(True, answer="alternatives", windows=tuple(slot for slot in case.offered if slot not in excluded))
+    if len(requests) == 1 and (has_decline or len(requests) != len(clauses)):
         text = requests[0]
     selected = preference(text)
     question = bool(QUESTION_MARK.search(message) or OFFER_QUESTION.search(text))
     named = set(day[:3] for day in DAY.findall(text))
     mentioned = tuple(slot for slot, start in case.offered_starts.items()
                       if start.strftime("%a").casefold() in named)
-    if not requests and excluded:
-        return Reply(True, answer="alternatives", windows=tuple(slot for slot, start in case.offered_starts.items()
-                     if start.strftime("%a").lower() not in excluded))
     pause_clauses = [part for clause in requests for part in re.split(r"\s+but\s+", clause)]
     if any(PAUSE.fullmatch(part) for part in pause_clauses) and all(
             PAUSE.fullmatch(part) or UNCERTAIN_DAY.fullmatch(part) or DAY.fullmatch(preference(part)) for part in pause_clauses):
@@ -225,6 +238,9 @@ def read_choice(case, message):
         return Reply(True, answer="conditional", windows=mentioned)
     if question and named and not mentioned:
         return Reply(True, answer="unavailable_day")
+    if question and EARLIEST_END.search(text):
+        first_end = min(case.offered_ends, key=case.offered_ends.get)
+        return Reply(True, answer="first_end", windows=(first_end,))
     if question and (named or EARLIEST.search(text) or re.search(r"\b(?:option|slot|window|times)s?\b", text)):
         if EARLIEST.search(text):
             earliest = min(case.offered_starts, key=case.offered_starts.get)
@@ -243,11 +259,11 @@ def read_choice(case, message):
         return Reply(True, tagged[1].upper(), int(tagged[2]))
 
     matches = []
+    order = case.shown_slots if case.shown_slots is not None else case.offer_order or tuple(case.offered)
+    selected_window = re.sub(r" (?:collection|pickup|slot|window)$", "", selected)
     for slot, start in case.offered_starts.items():
         start = start.astimezone(case.offered_ends[slot].tzinfo)
-        part = "morning" if start.hour < 12 else "afternoon"
-        if start.hour >= 16:
-            part = "evening"
+        part = part_of_day(start)
         days = (start.strftime("%a").casefold(), start.strftime("%A").casefold())
         names = {slot.casefold(), f"slot {slot}".casefold(), f"option {slot}".casefold(), *days}
         names.update(f"{day} {part}" for day in days)
@@ -258,14 +274,15 @@ def read_choice(case, message):
         day = start.day
         suffix = "th" if 10 < day % 100 < 14 else {1: "st", 2: "nd", 3: "rd"}.get(day % 10, "th")
         names.add(f"{day}{suffix}")
-        index = (case.offer_order or tuple(case.offered)).index(slot)
-        if index < len(ORDINALS):
-            names.update(ORDINALS[index] + tail for tail in ("", " one", " option", " slot", " window"))
-        if selected in names:
+        if slot in order and order.index(slot) < len(ORDINALS):
+            names.update(ORDINALS[order.index(slot)] + tail for tail in ("", " one", " option", " slot", " window"))
+            if case.shown_slots == (slot,):
+                names.update(("that one", "the remaining one"))
+        if selected in names or selected_window in names:
             matches.append(slot)
     if len(matches) == 1:
         slot = matches[0]
-        if case.offered_starts[slot].strftime("%a").lower() in excluded:
+        if slot in excluded:
             return Reply(True, answer="conflicting_choice")
         if question:
             return Reply(True, answer="times", windows=(slot,))

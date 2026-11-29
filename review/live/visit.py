@@ -9,15 +9,36 @@ STREET = "18 Market Street"
 UNIT = r"(?:flat|apartment|apt\.?|unit)\s*#?\s*(\d{1,4}[a-z]?)"
 
 
+KNOWN_STREET = r"18\s+market\s+(?:street|st\.?)"
+STREET_ADDRESS = re.compile(r"\b\d+[a-z]?\s+(?:[a-z][\w'-]*\s+){1,4}(?:street|st|road|rd|lane|ln|avenue|ave|drive|way)\b", re.I)
+CONSENT = re.compile(r"(?:yes|yep|yeah|sure|ok(?:ay)?|confirm(?:ed)?|go ahead|"
+                     r"(?:(?:that|it)(?:'s| is) )?(?:right|correct)|"
+                     r"(?:please )?(?:save (?:it|that)|(?:send|pass) (?:it|that)(?: on)?(?: to (?:the|my) driver)?))")
+TIME_QUESTION = re.compile(r"(?:(?:can|could) you (?:tell me|confirm) (?:if|whether) )?"
+                           r"(?:(?:(?:will|does|would) )?(?:that|this|it) (?:change|changes|affect|affects) "
+                           r"(?:my|the) (?:pickup |collection )?(?:time|window)|"
+                           r"(?:will|does) (?:my|the) (?:pickup |collection )?(?:time|window) (?:stay|remain) the same)")
+
+
+def normalized(text):
+    return text.strip().casefold().replace("’", "'").strip(" .!")
+
+
+def confirms_note(text):
+    parts = [part.strip() for part in re.split(r"[,!.;]+|\s+and\s+", normalized(text)) if part.strip()]
+    return bool(parts) and all(CONSENT.fullmatch(part.removesuffix(" please")) for part in parts)
+
+
 def read_unit(text):
-    bare = text.strip().rstrip(".!").strip()
-    bare = re.sub(r"^(?:it['’]s|it is|my (?:flat|apartment) number is|the address is)\s+", "", bare, flags=re.I)
-    bare = re.sub(r"[, ]+thanks$", "", bare, flags=re.I).strip()
-    value = re.fullmatch(r"\d{1,4}[a-z]?", bare, re.I)
-    if value:
-        return value.group().upper()
-    for pattern in (UNIT, rf"{STREET}\s*,?\s*{UNIT}", rf"{UNIT}\s*,?\s*{STREET}"):
-        match = re.fullmatch(pattern, bare, re.I)
+    bare = normalized(text)
+    bare = re.sub(r"^(?:hi|hello|hey)[,!\.\s]+", "", bare)
+    bare = re.sub(r"^(?:(?:i'm|i am|we're|we are|i live|we live) (?:in|at)|it's|it is|"
+                  r"my (?:flat|apartment) number is|the address is)\s+", "", bare)
+    bare = re.sub(r"[, ]+thanks$", "", bare).strip()
+    if re.fullmatch(r"\d{1,4}[a-z]?", bare):
+        return bare.upper()
+    for pattern in (UNIT, rf"{KNOWN_STREET}\s*,?\s*{UNIT}", rf"{UNIT}(?:\s+at|,)?\s+{KNOWN_STREET}"):
+        match = re.fullmatch(pattern, bare)
         if match:
             return match[1].upper()
     return None
@@ -70,7 +91,11 @@ class BeforeVisit:
             return self.result("The pickup note is already saved." if self.state == "DONE" else
                                "Support is checking this visit. The original address is still on the booking.",
                                "This address check has ended.", "Keep the existing visit.")
-        if self.pending and text.strip().casefold() in {"yes", "yes please", "confirm", "save it", "yes, save it"}:
+        if self.pending and TIME_QUESTION.fullmatch(normalized(text).rstrip("?")):
+            return self.result(f"Your pickup time stays the same. Shall I send “{self.pending}” to the driver?",
+                               "The shopper asked about the time.", "Wait for approval before sending the note.",
+                               suggestions=[["Yes, save it", "Yes, save it"]])
+        if self.pending and confirms_note(text):
             candidate = replace(self.visit, directions=self.pending, request_sent=False)
             if check_visit(candidate).action != "send_directions":
                 raise ValueError("Cannot amend this stop")
@@ -97,8 +122,10 @@ class BeforeVisit:
                                suggestions=[["Yes, save it", "Yes, save it"]])
         self.pending = None
         explicit = read_intent(text)
-        model_change = explicit == "unknown" and self.reader.read(text) == "address_change"
-        if explicit == "address_change" or model_change:
+        different_street = any(not re.fullmatch(KNOWN_STREET, match[0], re.I)
+                               for match in STREET_ADDRESS.finditer(text))
+        model_change = not different_street and explicit == "unknown" and self.reader.read(text) == "address_change"
+        if different_street or explicit == "address_change" or model_change:
             self.support_task = {"booking": self.visit.booking_ref, "reason": "Verify new collection address"}
             self.state = "REVIEW"
             return self.result("It sounds like the street address may have changed. I’ve flagged the booking for Support to check with the carrier. The original address still stands.",

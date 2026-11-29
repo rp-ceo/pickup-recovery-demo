@@ -12,6 +12,35 @@ class BrowserInboxTests(unittest.TestCase):
     def setUpClass(cls):
         cls.reader = Reader()
 
+    def test_quoted_window_and_end_time_question(self):
+        for request in ("Please put me down for the Thursday afternoon collection.",
+                        "Thurdsay afternoon would suit me."):
+            with self.subTest(request=request):
+                box = LiveInbox(self.reader)
+                answer = box.respond("Which pickup window ends first?")
+                self.assertIn("Wed 25", answer["body"])
+                self.assertEqual(answer["bookings"], 0)
+                booked = box.respond(request)
+                self.assertIn("Thu 26", booked["body"])
+                self.assertEqual(booked["bookings"], 1)
+
+    def test_relative_choice_follows_the_displayed_alternative(self):
+        box = LiveInbox(self.reader)
+        offer = box.respond("I can't do Wednesday morning. What else do you have?")
+        self.assertEqual(list(offer["offer"]), ["B"])
+        self.assertNotIn("Wed 25", offer["message"])
+        self.assertEqual(offer["bookings"], 0)
+        booked = box.respond("The first one please.")
+        self.assertIn("Thu 26", booked["body"])
+        self.assertEqual(booked["bookings"], 1)
+
+    def test_qualified_request_keeps_booking_closed(self):
+        for request in ("Please book the Thursday afternoon pickup only if the fee is waived.",
+                        "Thursday would suit me, but that's the flat I moved out of.",
+                        "Would Thursday afternoon suit me?"):
+            with self.subTest(request=request):
+                self.assertEqual(LiveInbox(self.reader).respond(request)["bookings"], 0)
+
     def test_unseen_address_stops_the_offer(self):
         inbox = LiveInbox(self.reader)
         turn = inbox.respond("The entry phone on your sheet belongs to my former flat.")

@@ -18,6 +18,15 @@ const liveInbox = (() => {
   };
   let worker, timeout, setup, pending, ready = false, busy = false, session = 0;
   const seen = new Map();
+  let earlierReading = '';
+  const questions = {
+    earliest:'The shopper asked which window starts first.', first_end:'The shopper asked which window finishes first.',
+    alternatives:'The shopper ruled out an offered time.', times:'The shopper is checking the available times.',
+    paused:'The shopper asked us to wait.', conditional:'The shopper needs a more specific time.',
+    conflicting_choice:'The shopper both accepted and declined the same time.', cost:'The shopper asked about the price.',
+    offered_only:'The shopper is checking whether a visit is booked.', attempts:'The shopper asked about previous visits.',
+    unavailable_day:'The requested day is outside the offer.'
+  };
   function make(tag, text, cls) {
     const item = document.createElement(tag);
     if (text !== undefined) item.textContent = text;
@@ -65,16 +74,37 @@ const liveInbox = (() => {
   function explain(d) {
     if (d.before) return [d.used_model ? 'AI interpretation' : 'Booking check',d.meaning,d.action];
     const method = d.used_model ? 'AI interpretation' : d.selected ? 'Shopper’s choice' : 'Booking check';
-    const meaning = d.used_model ? readings[d.reading] || d.reading.replaceAll('_',' ')
-      : d.selected ? 'The shopper chose window ' + d.selected + '.' : d.method;
+    let meaning = d.used_model ? readings[d.reading] || d.reading.replaceAll('_',' ') : questions[d.answer] || d.method;
+    if (!d.used_model && d.selected && d.window) meaning = 'The shopper chose ' + d.window + '.';
+    else if (!d.used_model && d.reason === 'Shopper reports address change') meaning = 'The shopper says the pickup address has changed.';
+    else if (!d.used_model && d.reason === 'Shopper reports collection') meaning = 'The shopper says the parcel has already been collected.';
+    else if (!d.used_model && d.state === 'OFFERED' && d.had_offer && !d.answer) meaning = 'The reply does not identify a window to book.';
+    const terms = d.calls.find(c=>c.tool === 'merchant.check_rebooking_permission')?.result;
+    const payer = terms?.payer === 'merchant' ? 'The store' : terms?.payer === 'carrier' ? 'The carrier' : '';
     let action = d.review || d.body;
     if (d.reason === 'Shopper reports address change') action = 'Stop booking. Ask Support to verify the address.';
     else if (d.reason === 'Shopper marked unavailable') action = 'Give Support both accounts before arranging another visit.';
+    else if (d.reason === 'Shopper reports collection') action = 'Check the collection scan before sending another driver.';
+    else if (d.state === 'OFFERED' && d.answer === 'alternatives') action = 'Show the remaining options and wait for a new choice.';
+    else if (d.state === 'OFFERED' && ['first_end','earliest','times'].includes(d.answer)) action = 'Answer from the carrier’s windows. Wait for a choice.';
     else if (d.state === 'OFFERED') action = d.had_offer ? 'Keep the times open until the shopper chooses.'
       : 'Offer the free windows approved by the store.';
-    else if (d.state === 'RESOLVED') action = d.previous_booking ? 'Keep the existing booking.' : 'Send the carrier’s confirmed time to the shopper.';
+    else if (d.state === 'RESOLVED') action = d.previous_booking ? 'Keep the existing booking.' : (terms?.approved && payer ? payer + ' covers this window. ' : '') + 'The carrier confirmed the booking.';
     else if (d.state === 'NEEDS_CLARIFICATION') action = 'Ask a follow-up before changing the booking.';
     return [method,meaning,action];
+  }
+  function showContribution(d) {
+    let proof = '';
+    if (d.used_model) {
+      earlierReading = d.reading === 'pickup' ? 'Earlier, AI recognised a missed collection.'
+        : 'Earlier AI reading · ' + (readings[d.reading] || d.meaning || '');
+      if (d.comparison?.state === 'NEEDS_CLARIFICATION' && d.state === 'OFFERED')
+        proof = 'Rules alone would ask what happened.';
+      else if (d.comparison?.state === 'OFFERED' && d.state === 'HUMAN_REVIEW')
+        proof = 'Rules alone would still offer pickup times.';
+      else if (d.comparison?.state === d.state) proof = 'The same decision was possible with the rules alone.';
+    } else proof = earlierReading;
+    get('proof').textContent = proof; get('proof').hidden = !proof;
   }
   function details(d) {
     const trace = get('trace'); trace.replaceChildren(); get('details').open = false;
@@ -115,7 +145,7 @@ const liveInbox = (() => {
   const pause = ms => new Promise(resolve => setTimeout(resolve,matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms));
   async function present(d, turn) {
     const [method,meaning,action] = explain(d);
-    get('method').textContent = method; get('meaning').textContent = meaning;
+    get('method').textContent = method; get('meaning').textContent = meaning; showContribution(d);
     get('action').textContent = d.calls.some(c=>c.tool.startsWith('carrier.')) ? 'Checking with the carrier…' : 'Preparing the reply…';
     progress('Pickup agent is typing');
     await pause(850);
@@ -151,12 +181,12 @@ const liveInbox = (() => {
     activeWindows.forEach(b=>{b.disabled = true;}); activeWindows = [];
     get('choices').replaceChildren(); get('details').hidden = true;
     message('Shopper',email); progress('Reading your reply');
-    get('method').textContent = 'Reading the reply'; get('meaning').textContent = '';
+    get('proof').hidden = true; get('method').textContent = 'Reading the reply'; get('meaning').textContent = '';
     get('action').textContent = 'Checking this return…';
     input.value = ''; request('email',email);
   }
   function start(next) {
-    setup = next; session++; ready = busy = false; seen.clear(); form.hidden = false;
+    setup = next; earlierReading = ''; get('proof').hidden = true; session++; ready = busy = false; seen.clear(); form.hidden = false;
     clearTimeout(timeout); activeWindows = []; thread.replaceChildren();
     get('carrier').replaceChildren(); get('empty').hidden = false; get('choices').replaceChildren();
     get('details').hidden = true; get('failure').hidden = true; input.value = '';
