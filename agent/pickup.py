@@ -7,7 +7,7 @@ from choices import DISPUTED_BOOKING, Reply, plain, asks_booking_details, can_re
 from choices import read_choice, requested_day
 from email_reply import current_reply
 from intent import CONFIRM_RETURN, PICKUP_PRICING, REPORTED_SCAN, SCAN_QUESTION, asks_scan
-from intent import booking_concern, explicit_intent, read_intent, unclear_custody
+from intent import booking_concern, disputes_absence, explicit_intent, read_intent, unclear_custody
 from messages import SPANISH, answer_offer, checking_carrier, confirmed, language_help, offer_message
 from messages import reply_language, shopper_message, simple_foreign_reply
 from states import State
@@ -554,6 +554,8 @@ def decide(case, tools, message, selected_slot, offer_number, replay, classify):
     offer_read = choice.slot or (choice.discusses_offer and choice.answer not in {"times", "earliest", "unavailable_day", "conditional"})
     reader = read_intent if offer_read or not new_request or asks_booking_details(message) else classify
     intent = ("unknown" if language else reader(message)) if message else None
+    if intent == "unknown" and disputes_absence(message):
+        intent = "visit_dispute"
     if intent in {"withdraw_return", "parcel_unavailable"}:
         if intent == "withdraw_return" and explicit_intent(message) == "withdraw_return":
             return case.reply(State.RETURN_WITHDRAWN, shopper_message(case, "Return withdrawn"))

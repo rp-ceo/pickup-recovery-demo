@@ -49,7 +49,7 @@ class LiveInbox:
         result = handle(self.case, self.tools, email.strip(), classify=classify, message_id=str(self.turn))
         calls = self.tools.calls[start:]
         task = self.tools.queue.get(self.case.case_id)
-        if task and task["reason"] == "Shopper marked unavailable" and suggested != "visit_dispute":
+        if task and task["reason"] == "Shopper marked unavailable" and not (used_model and suggested == "visit_dispute"):
             used_model = False
             method = "The carrier’s attempt record determined this handoff."
         if not used_model and (choice.slot or choice.answer):

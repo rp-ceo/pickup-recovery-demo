@@ -86,6 +86,17 @@ REPORTED_SCAN = re.compile(r"\b(?:tracking|(?:the |my )?(?:app|tracking page|car
                            r"(?:says|shows|lists|marks)\b[^.!?]{0,65}\b(?:collected|picked up)\b", re.I)
 
 
+REPORTED_ABSENCE = re.compile(
+    r"\b(?:driver|courier|carrier|tracking)\b[^.!?]{0,48}\b(?:said|says|reported|marked|wrote|shows)\b"
+    r"[^.!?]{0,32}\b(?:unavailable|absent|away|was out|wasn't (?:home|there)|was not (?:home|there))\b")
+AT_HOME = re.compile(r"\b(?:i|we) (?:was|were|stayed|worked|waited) (?:at home|from home|home|inside|in all (?:day|morning|afternoon))\b")
+
+
+def disputes_absence(message):
+    text = plain_spanish(message).replace("’", "'")
+    return bool(REPORTED_ABSENCE.search(text) and AT_HOME.search(text))
+
+
 def asks_scan(message):
     return bool(SCAN_QUESTION.fullmatch(message.lower().strip(" .!?")))
 

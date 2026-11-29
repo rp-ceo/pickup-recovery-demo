@@ -92,6 +92,16 @@ class BrowserInboxTests(unittest.TestCase):
         self.assertEqual(turn["reason"], "Verify collection")
         self.assertFalse(turn["bookings"])
 
+    def test_disputed_absence_when_the_model_abstains(self):
+        class Uncertain:
+            def read(self, email):
+                return "unknown"
+
+        turn = LiveInbox(Uncertain(), "dispute").respond(
+            "The driver reported I was away. I stayed inside until the end of the visit window.")
+        self.assertEqual((turn["reason"], turn["bookings"]), ("Shopper marked unavailable", 0))
+        self.assertFalse(turn["used_model"])
+
     def test_scan_question_after_booking(self):
         inbox = LiveInbox(self.reader)
         booked = inbox.respond("Thursday please")
