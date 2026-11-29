@@ -465,7 +465,7 @@ footer>span{flex:none}
     if (location.protocol === 'file:') {fail(); return;}
     get('status').textContent = 'Loading the model on this device. You can write while it loads.';
     if (!worker) {
-      try { worker = new Worker(new URL('live/worker.js?v=02a39406d40d',document.baseURI)); }
+      try { worker = new Worker(new URL('live/worker.js?v=0c5fa36faf9f',document.baseURI)); }
       catch { fail(); return; }
       worker.onerror = fail;
       worker.onmessage = ({data}) => {

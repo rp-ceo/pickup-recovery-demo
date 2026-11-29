@@ -21,6 +21,10 @@ EXAMPLES = {
         "That is where I used to live.",
         "Dispatch still has my old home address.",
         "The courier visited my former apartment.",
+        "That's the entrance from the place I used to rent.",
+        "The apartment number is for my last place, from before I moved.",
+        "The label shows the bell of my previous flat.",
+        "If the driver goes to the place I left, nobody will answer.",
     ),
     "already_collected": (
         "I handed the box to the driver earlier today.",

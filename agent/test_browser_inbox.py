@@ -134,3 +134,14 @@ class BrowserInboxTests(unittest.TestCase):
         changed = inbox.respond("Actually can you move it to Wednesday?")
         self.assertEqual(changed["impact"], {"bookings": 1, "handoffs": 1, "notified": True,
                                               "resolved": False, "scan": False})
+
+    def test_address_on_a_label(self):
+        for text in ["The bell on the label is at the flat I used to rent.",
+                     "The apartment number belongs to my former home.",
+                     "If they're going to my previous apartment, they won't find me."]:
+            with self.subTest(text=text):
+                inbox = LiveInbox(self.reader)
+                turn = inbox.respond(text)
+                self.assertEqual((turn["used_model"], turn["state"]), (True, "HUMAN_REVIEW"))
+                self.assertFalse(turn["offer"])
+                self.assertEqual(inbox.respond("Thursday works")["impact"]["bookings"], 0)
