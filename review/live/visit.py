@@ -44,6 +44,22 @@ def read_unit(text):
     return None
 
 
+BUZZER = re.compile(r"(?:the |our |my )?(?:buzzer|intercom|doorbell)(?: label)? (?:says|reads|is labelled|is labeled|shows) "
+                    r"([A-Za-zÀ-ž][A-Za-zÀ-ž'’-]*(?: [A-ZÀ-Þ][A-Za-zÀ-ž'’-]*){0,2})[.!]?$", re.IGNORECASE)
+
+
+def pickup_note(text):
+    parts = re.split(r"(?:[.,;]\s*|\s+and\s+)(?=(?:(?:the|our|my) )?(?:buzzer|intercom|doorbell)\b)", text.strip(), flags=re.I)
+    unit = read_unit(parts[0])
+    if not unit:
+        return None
+    note = f"{STREET}, Flat {unit}"
+    if len(parts) == 1:
+        return note
+    label = BUZZER.fullmatch(parts[1]) if len(parts) == 2 else None
+    return f"{note}. Buzzer: {label[1]}" if label else None
+
+
 class Dispatch:
     def __init__(self):
         self.booking = "HOME-18"
@@ -113,12 +129,12 @@ class BeforeVisit:
                                "Keep the same visit. Dispatch saved the note." if self.state == "DONE" else
                                "Ask Support to verify the carrier’s receipt.",
                                calls)
-        unit = read_unit(text)
-        if unit:
-            self.pending = f"{STREET}, Flat {unit}"
+        note = pickup_note(text)
+        if note:
+            self.pending = note
             self.state = "CONFIRM_UNIT"
             return self.result(f"Shall I send “{self.pending}” to the driver for today’s pickup?",
-                               f"The shopper supplied flat {unit}.", "Check the full address with the shopper.",
+                               "The shopper supplied directions for the booked building.", "Check the full address with the shopper.",
                                suggestions=[["Yes, save it", "Yes, save it"]])
         self.pending = None
         explicit = read_intent(text)

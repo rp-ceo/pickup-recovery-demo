@@ -171,7 +171,7 @@ def present_windows(case, tools, *, refresh=False, choose_again=False, repeat_of
         state = State.SLOT_CHANGED
     elif choose_again:
         state = State.NEEDS_SLOT_CHOICE
-    case.shown_slots = choice.windows if choice and choice.answer == "alternatives" and not changed else None
+    case.shown_slots = choice.windows if choice and choice.answer in {"alternatives", "conditional_cost"} and not changed else None
     if case.shown_slots == ():
         return case.reply(state, answer_offer(case, choice))
     notice = offer_message(case, changed, repeat_offer or choose_again, complaint)
@@ -547,7 +547,8 @@ def decide(case, tools, message, selected_slot, offer_number, replay, classify):
             return handoff(case, tools, "Missing shopper details", "Verify possession and return intent before reoffering.")
         reaffirmed = new_request and CONFIRM_RETURN.fullmatch(plain(message))
         if not reaffirmed or (case.state == State.RETURN_WITHDRAWN and plain(message) in {"si", "yes"}):
-            if new_request and explicit_intent(message) in {"withdraw_return", "cancel"}:
+            if new_request and (explicit_intent(message) in {"withdraw_return", "cancel"} or
+                                (case.state == State.CHECK_POSSESSION and plain(message) in {"no", "no i don't", "no we don't"})):
                 return case.reply(State.RETURN_WITHDRAWN, shopper_message(case, "Return withdrawn"))
             if new_request and explicit_intent(message) == "human":
                 return handoff(case, tools, "Person requested", "Review the paused return with the shopper.")
@@ -567,9 +568,10 @@ def decide(case, tools, message, selected_slot, offer_number, replay, classify):
         case.waiting_since = tools.now
         return case.reply(State.CHECK_POSSESSION, shopper_message(case, "Check possession"))
     scoped_decline = intent == "cancel" and (choice.slot or choice.answer in {"paused", "alternatives", "conflicting_choice"})
-    if case.offered and (choice.answer == "cost" or scoped_decline):
+    price_checked = choice.answer in {"cost", "conditional_cost"}
+    if case.offered and (price_checked or scoped_decline):
         intent = "pickup"
-    if case.offered and choice.answer != "cost" and intent in {"unknown", "other", "pickup", "complaint"} and PICKUP_PRICING.search(message):
+    if case.offered and not price_checked and intent in {"unknown", "other", "pickup", "complaint"} and PICKUP_PRICING.search(message):
         intent = "money"
     reply = check_request(case, tools, message, intent)
     if reply is not None:
@@ -584,10 +586,10 @@ def decide(case, tools, message, selected_slot, offer_number, replay, classify):
         return exception
     conflicting_button = selected_slot is not None and choice.slot != selected_slot
     unfamiliar_change = language and not simple_foreign_reply(message, language)
-    if case.offered and new_request and (conflicting_button or (booking_concern(message) and choice.answer != "paused") or unfamiliar_change):
+    if case.offered and new_request and (conflicting_button or (booking_concern(message) and not price_checked and choice.answer != "paused") or unfamiliar_change):
         return handoff(case, tools, "Offer withdrawn",
                        "Check the latest message and carrier evidence before issuing a fresh offer.")
-    if case.offered and new_request and not choice.slot and unclear_custody(message):
+    if case.offered and new_request and unclear_custody(message):
         case.waiting_since = tools.now
         return case.reply(State.CHECK_POSSESSION, shopper_message(case, "Check possession"))
     response = check_visit(case, tools, record)

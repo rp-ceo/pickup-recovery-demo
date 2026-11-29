@@ -211,7 +211,7 @@ function choose(next) {
 }
 function openCase() {
   const route = location.hash.substring(1);
-  const live = ['', 'recovery', 'live', 'carrier-alert', 'dispute', 'before-visit'].includes(route);
+  const live = ['', 'recovery', 'live', 'carrier-alert', 'shopper-first', 'dispute', 'before-visit'].includes(route);
   const before = route.startsWith('before-visit');
   by('risk-picker').hidden = !before;
   const picker = by('risk');
@@ -229,7 +229,7 @@ function openCase() {
   if (live) {
     stop(); key = route || 'recovery';
     by('announce').textContent = '';
-    liveInbox.open(before ? 'before' : route === 'carrier-alert' ? 'offered' : route === 'dispute' ? 'dispute' : 'first');
+    liveInbox.open(before ? 'before' : route === 'dispute' ? 'dispute' : route === 'shopper-first' ? 'first' : 'offered');
     return;
   }
   key = Object.hasOwn(stories,route) ? route : route === 'before-visit' ? 'before-visit/entrance' : 'recovery';
@@ -279,8 +279,8 @@ by('browse').onclick = () => {
   const list = by('library-list');
   list.replaceChildren();
   let heading = '';
-  const cases = {...stories,dispute:{title:'The driver marked the shopper unavailable',group:'After a missed pickup'}};
-  const routes = ['recovery','carrier-alert','dispute',...Object.keys(stories).filter(route=>!['recovery','carrier-alert'].includes(route))];
+  const cases = {...stories,'shopper-first':stories.recovery,dispute:{title:'The driver marked the shopper unavailable',group:'After a missed pickup'}};
+  const routes = ['carrier-alert','shopper-first','dispute',...Object.keys(stories).filter(route=>!['recovery','carrier-alert'].includes(route))];
   for (const route of routes) {
     const story = cases[route];
     if (heading !== story.group) {heading = story.group; list.append(node('h3','',heading));}

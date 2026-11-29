@@ -76,7 +76,7 @@
           <form id="live-form">
             <label for="live-input" class="sr-only">Reply as the shopper</label>
             <div id="live-choices"></div>
-            <div class="composer"><textarea id="live-input" maxlength="1200" rows="1" placeholder="Reply as the shopper…" required></textarea><button id="live-send" type="submit" disabled>Send</button></div>
+            <div class="composer"><textarea id="live-input" maxlength="1200" rows="1" placeholder="Write your own reply as the shopper…" required></textarea><button id="live-send" type="submit" disabled>Send</button></div>
             <p id="live-status" role="status">Opening the case…</p>
             <div id="live-failure" hidden><button id="live-retry" type="button">Retry</button> · <a id="live-recording" href="#recording">Watch the recorded case</a> <a id="live-online" href="https://rp-ceo.github.io/pickup-recovery-demo/review/Pickup_Operations.html" hidden>Open online ↗</a></div>
           </form>
@@ -88,6 +88,9 @@
       </div>
       <section class="decision-strip" aria-label="Agent decision" aria-live="polite">
         <h3>Agent decision</h3><p id="live-action"></p>
+      </section>
+      <section id="live-outcome" class="decision-strip" hidden aria-label="Case outcome">
+        <h3>Case outcome</h3><div id="live-facts"></div>
       </section>
       <details id="live-details"><summary>Inspect this decision</summary><div id="live-trace"></div></details>
     </section>

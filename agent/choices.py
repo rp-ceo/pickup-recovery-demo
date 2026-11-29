@@ -194,6 +194,14 @@ def part_of_day(start):
     return "afternoon" if start.hour < 16 else "evening"
 
 
+WAIT_AT_HOME = re.compile(r"(?:do (?:i|we) (?:still )?(?:need|have) to (?:wait|stay)(?: (?:at )?home| in)?"
+                          r"|should (?:i|we) (?:still |keep )?(?:wait(?:ing)?|stay(?: at home)?))(?: (?:for (?:the )?(?:driver|courier)|today|now))*")
+FEE_CONDITION = re.compile(rf"({WEEKDAY})(?: (morning|afternoon|evening))? (?:works?(?: for me)?|would (?:work|be fine)|is (?:fine|okay)) "
+                           r"(?:only )?(?:if|as long as|provided) (?:there(?:'s| is) no (?:fee|charge)|it(?:'s| is) free|i (?:won't|don't) (?:have to )?pay)")
+EXCEPT_DAY = re.compile(rf"(?:(?:can|could) (?:they|you|the driver) (?:come|collect) )?(?:any ?time|any day|any day works|anything) (?:except|but) ({WEEKDAY})")
+ASK_DAY = re.compile(rf"(?:can|could) (?:i|we) (?:do|take|choose|book) ({WEEKDAY})(?: instead)?")
+
+
 def read_choice(case, message):
     if not case.offered:
         return Reply()
@@ -203,6 +211,19 @@ def read_choice(case, message):
         text = plain(parts[0])
     body = re.sub(r"(?im)^\s*p\.?s[.:]\s*", "", message)
     clauses = [plain(part) for part in re.split(r"[.!;\n]+", body) if part.strip()]
+    starts = case.offered_starts
+    if WAIT_AT_HOME.fullmatch(text):
+        return Reply(True, answer="wait_home")
+    price = FEE_CONDITION.fullmatch(text)
+    if price:
+        windows = tuple(k for k, start in starts.items() if start.strftime("%a").lower() == price[1][:3]
+                        and (not price[2] or part_of_day(start) == price[2]))
+        if windows:
+            return Reply(True, answer="conditional_cost", windows=windows)
+    except_day = EXCEPT_DAY.fullmatch(text)
+    if except_day:
+        return Reply(True, answer="alternatives", windows=tuple(
+            k for k, start in starts.items() if start.strftime("%a").lower() != except_day[1][:3]))
     excluded = set()
     has_decline = False
     requests = []
@@ -215,6 +236,11 @@ def read_choice(case, message):
                             and (not decline[2] or decline[2] == part_of_day(start)))
         elif not ADDRESS_OK.fullmatch(clause):
             requests.append(clause)
+    if has_decline and len(requests) == 1:
+        requested = ASK_DAY.fullmatch(requests[0])
+        if requested:
+            windows = tuple(k for k, start in starts.items() if k not in excluded and start.strftime("%a").lower() == requested[1][:3])
+            return Reply(True, answer="alternatives", windows=windows)
     if has_decline and all(ASK_ALTERNATIVE.fullmatch(q) for q in requests):
         return Reply(True, answer="alternatives", windows=tuple(slot for slot in case.offered if slot not in excluded))
     if len(requests) == 1 and (has_decline or len(requests) != len(clauses)):

@@ -2,7 +2,6 @@
   const el = id => document.getElementById(id);
   const dialog = el('guide'), card = el('guide-card'), spot = el('guide-spot');
   const opener = el('guide-open'), next = el('guide-next'), back = el('guide-back');
-  const seenKey = 'pickup-demo.guide.v1';
   let steps, index, origin, previousFocus, frame, observed;
   const resize = new ResizeObserver(updatePosition);
 
@@ -92,7 +91,6 @@
   opener.onclick = open;
   dialog.addEventListener('close',() => {
     resize.disconnect(); cancelAnimationFrame(frame); frame = 0;
-    try {localStorage.setItem(seenKey,'1');} catch {}
     if (!el('story-desk').hidden && resumeOnClose && phase && !document.hidden) schedule(phase,remaining);
     resumeOnClose = false;
     (previousFocus && previousFocus !== document.body ? previousFocus : opener).focus({preventScroll:true});
@@ -101,7 +99,4 @@
   window.addEventListener('resize',updatePosition);
   window.addEventListener('scroll',updatePosition,{passive:true});
   window.addEventListener('hashchange',()=>{if (dialog.open) dialog.close();});
-  let seen = false;
-  try { seen = localStorage.getItem(seenKey) === '1'; } catch {}
-  if (!seen) open();
 })();

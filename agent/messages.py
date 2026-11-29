@@ -168,8 +168,8 @@ MESSAGES = {
         "Comprobaré el escaneo con el transportista antes de programar otra visita. Dejaré en pausa la nueva reserva.",
     ),
     "Shopper reports collection": (
-        "Support will check the carrier scan before arranging another pickup.",
-        "Soporte comprobará si ya se entregó el paquete antes de programar otra recogida.",
+        "The home pickup offer is closed. Support will check the tracking scan for your return.",
+        "La oferta de recogida a domicilio está cerrada. Soporte comprobará el seguimiento de tu devolución.",
     ),
     "Missing shopper details": (
         "We still need more detail to understand your request.",
@@ -415,6 +415,12 @@ def answer_offer(case, choice):
     if choice.answer == "attempts":
         return ("El transportista registra una recogida fallida para esta devolución." if spanish else
                 "The carrier has recorded one missed pickup for this return.")
+    if choice.answer == "wait_home":
+        return ("El transportista ha confirmado que perdió la visita. Ya no tienes que esperar esa visita." if spanish else
+                "No. The carrier confirmed it missed the original visit. You can leave home. A new visit still needs your confirmation.")
+    if choice.answer == "conditional_cost":
+        return (f"La tienda cubre la recogida. ¿Quieres que reserve {options}?" if spanish else
+                f"The store covers the pickup. You pay nothing. Shall I book {options}?")
     if choice.answer == "cost":
         return ("La tienda cubre estas franjas. No tendrás que pagar por esta recogida." if spanish else
                 "The store covers the offered pickup. There is no charge to you for this pickup.")

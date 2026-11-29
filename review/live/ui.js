@@ -22,6 +22,7 @@ const liveInbox = (() => {
   const questions = {
     earliest:'The shopper asked which window starts first.', first_end:'The shopper asked which window finishes first.',
     alternatives:'The shopper ruled out an offered time.', times:'The shopper is checking the available times.',
+    wait_home:'The original visit was confirmed missed.', conditional_cost:'The shopper wants to confirm the cost before booking.',
     paused:'The shopper asked us to wait.', conditional:'The shopper needs a more specific time.',
     conflicting_choice:'The shopper both accepted and declined the same time.', cost:'The shopper asked about the price.',
     offered_only:'The shopper is checking whether a visit is booked.', attempts:'The shopper asked about previous visits.',
@@ -89,7 +90,7 @@ const liveInbox = (() => {
       ? 'AI picked up the hint about an old address. The agent paused the offer so Support can verify where to send the driver.'
       : 'The shopper reported a different address. The agent paused booking until Support verifies it.';
     if (d.reason === 'Shopper marked unavailable') return 'The driver marked the shopper unavailable. Support will compare both accounts before another visit.';
-    if (d.reason === 'Shopper reports collection') return 'The parcel may already be with the driver. The agent asked Support to check the collection scan.';
+    if (d.reason === 'Shopper reports collection') return 'The shopper says the parcel has been handed over. The agent closed the offer and asked Support to verify the scan.';
     if (d.state === 'OFFERED' && !d.had_offer) {
       if (d.used_model && d.reading === 'pickup') recognisedMiss = true;
       const start = d.used_model && d.reading === 'pickup' ? 'AI recognised a missed collection in the shopper’s message. ' : '';
@@ -108,6 +109,25 @@ const liveInbox = (() => {
     if (d.state === 'NEEDS_CLARIFICATION') return 'The request is unclear. The agent asks a follow-up before changing the booking.';
     const action = d.review || d.body;
     return d.used_model && readings[d.reading] ? 'AI reading · ' + readings[d.reading] + ' ' + action : action;
+  }
+  function outcome(d) {
+    const final = ['RESOLVED','HUMAN_REVIEW','RETURN_WITHDRAWN','CHECK_POSSESSION','DONE','REVIEW'].includes(d.state);
+    get('outcome').hidden = !final;
+    if (!final) return;
+    const facts = get('facts');
+    facts.replaceChildren();
+    const receipt = d.calls.find(c => c.tool === 'carrier.save_note')?.result;
+    const booked = d.reference ? d.window + ' · ' + d.reference : null;
+    const shopper = d.before ? (d.state === 'DONE' ? 'The driver has the approved note.' : 'Support is checking the address.')
+      : d.impact.resolved && d.impact.notified ? 'The replacement time and reference were sent.'
+      : d.state === 'HUMAN_REVIEW' ? 'Support will follow up.' : 'The pickup offer is closed.';
+    const carrier = d.before ? (d.state === 'DONE' && receipt ? receipt.booking + ' · ' + receipt.note : 'No address change confirmed.')
+      : booked || 'No replacement booking confirmed.';
+    for (const [label,value] of [['Shopper',shopper],['Carrier',carrier],['Collection scan',d.impact?.scan ? 'Received.' : 'None recorded.']]) {
+      const line = make('p');
+      line.append(make('strong',label + ' · '),document.createTextNode(value));
+      facts.append(line);
+    }
   }
   function details(d) {
     const trace = get('trace'); trace.replaceChildren(); get('details').open = false;
@@ -180,7 +200,7 @@ const liveInbox = (() => {
     }
     await pause(850);
     if (turn !== session) return;
-    pending?.remove(); drawReply(d); details(d);
+    pending?.remove(); drawReply(d); details(d); outcome(d);
     get('action').textContent = action;
     busy = false; ready = true;
     form.hidden = d.before && ['DONE','REVIEW'].includes(d.state);
@@ -209,7 +229,7 @@ const liveInbox = (() => {
     setup = next; recognisedMiss = false; session++; ready = busy = false; seen.clear(); form.hidden = false;
     clearTimeout(timeout); activeWindows = []; thread.replaceChildren();
     get('carrier').replaceChildren(); get('empty').hidden = false; get('choices').replaceChildren();
-    get('details').hidden = true; get('failure').hidden = true; input.value = '';
+    get('outcome').hidden = true; get('details').hidden = true; get('failure').hidden = true; input.value = '';
     get('title').textContent = {first:'The driver never arrived',before:'The driver needs a flat number',dispute:'Two accounts of the same visit',offered:'The carrier reported a missed visit'}[next];
     get('action').textContent = next === 'before' ? 'Read the booked stop before dispatch.' : 'Read the pickup record.';
     const firstEmail = next === 'first' || next === 'dispute';

@@ -55,6 +55,8 @@ COMPLETED_COLLECTION = (
     r"(?:was|got|has been) (?:already |finally )?(?:collected|picked up|dropped off)",
     rf"(?:dropped|handed) {PARCEL} (?:off|in) (?:at|to) "
     rf"(?:the |a |my )?{DROP_POINT}",
+    rf"(?:sent|posted|mailed|shipped) {PARCEL} (?:back|by (?:post|mail)|to (?:the )?(?:seller|store|shop))",
+    rf"(?:took|taken|brought|delivered) {PARCEL} (?:back )?to (?:the |a )?{DROP_POINT}",
     rf"(?:already|finally) (?:collected|picked (?:{PARCEL} )?up)",
     rf"{COURIER} (?:did come|came|stopped by) and (?:collect(?:ed)? {PARCEL}|pick(?:ed)? {PARCEL} up)",
     rf"{COURIER} (?:came and |has |had )?(?:just |already |finally )?"
@@ -104,7 +106,7 @@ def asks_scan(message):
 DOUBTS_COLLECTION = re.compile(
     r"\b(?:don't think|do not think|not sure|can't confirm|cannot confirm|doubt|if|whether|"
     r"is it possible|no se si|no estoy segur[oa]|y si)\b[^.!?;]{0,48}$", re.I)
-NEGATED_HANDOVER = re.compile(r"\b(?:not|never|nobody|no one|no|nunca|tampoco) (?:already |actually |really )?$", re.I)
+NEGATED_HANDOVER = re.compile(r"\b(?:not|never|nobody|no one|no|nunca|tampoco|haven't|hasn't|hadn't) (?:already |actually |really )?$", re.I)
 VISIT = r"(?:pickups?|collections?|drivers?|couriers?|visits?)"
 DECLINED_VISIT = (
     r"(?:no longer want|do not want|don't want) to return (?:it|this|the item)",
@@ -320,6 +322,8 @@ PARCEL_REPORT = re.compile(
 
 def unclear_custody(message):
     for part in CLAUSE_BREAK.split(plain_spanish(message)):
+        if any(DOUBTS_COLLECTION.search(part[:event.start()]) for event in ALREADY_COLLECTED.finditer(part)):
+            return True
         if PARCEL_REPORT.search(part) and not (PARCEL_STILL_HERE.fullmatch(part.strip()) or
                                               STILL_WITH_SHOPPER.fullmatch(part.strip()) or REPORTED_MISS.search(part)):
             return True
