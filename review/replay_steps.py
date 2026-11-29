@@ -27,10 +27,16 @@ def recovery_node(turn, samples, model):
         events.append(event("desk", "Timer", original))
     if original in samples:
         intent = samples[original]["intent"]
-        title = {"pickup": "This sounds like a missed pickup. Check the carrier record.",
-                 "address_change": "The shopper may have moved. Check the pickup address before booking."}[intent]
-        events.append(event("desk", "Model", title, detail="Recorded local model output on the exact email shown.",
-                            evidence={"model": model, "email": original, "output": samples[original]}))
+        meaning, action = {
+            "pickup": ("The shopper likely waited for a collection that never happened.",
+                       "Check the carrier’s visit record before offering a replacement."),
+            "address_change": ("The pickup address on file may be out of date.",
+                               "Hold the booking. A driver could go back to the wrong address."),
+        }[intent]
+        reading = event("desk", "Model", action, detail="Recorded local model output on this email.",
+                        evidence={"model": model, "email": original, "output": samples[original]})
+        reading["reading"] = meaning
+        events.append(reading)
     if turn["state"] == "OFFERED":
         if source != "carrier_event":
             events.append(event("carrier", "Agent", "Check the outcome of the original visit.", evidence={"tool": "carrier.lookup"}))
@@ -67,6 +73,16 @@ def recovery_node(turn, samples, model):
         if "support.handoff" in calls:
             events.append(event("desk", "Support", turn["next_step"], evidence={"owner": turn["owner"], "state": turn["state"]}))
         events.append(event("shopper", "Agent", turn["message"], evidence={"case_state": turn["state"]}))
+        if turn["state"] == "RESOLVED" and "carrier.book_once" in calls:
+            events[-1]["decision"] = {
+                "actor": "Booking confirmed",
+                "text": f"The shopper chose an available time, the store covers it and the carrier confirmed it ({booking}).",
+            }
+        elif "support.handoff" in calls and samples.get(original, {}).get("intent") == "address_change":
+            events[-1]["decision"] = {
+                "actor": "Booking paused",
+                "text": "Support will verify the pickup address. The carrier received no new booking request.",
+            }
     events[-1]["trace"] = turn["tool_calls"]
     return branches(events)
 
@@ -77,8 +93,15 @@ def visit_node(node, readings):
     events = [event(room, speaker, message)]
     reading = readings["messages"].get(message)
     if reading and speaker == "Shopper":
-        events.append(event("desk", "Model", reading["next_check"], detail="Recorded local model suggestion for this email.",
-                            evidence={"model": readings["model"], "email": message, "topic": reading["topic"]}))
+        model_event = event("desk", "Model", reading["next_check"], detail="Recorded local model suggestion for this email.",
+                            evidence={"model": readings["model"], "email": message, "topic": reading["topic"]})
+        model_event["reading"] = {
+            "address_or_entry": "The shopper reports a problem with the pickup location.",
+            "shopper_schedule": "The shopper wants a different pickup time.",
+            "parcel_preparation": "The shopper has a question about preparing the parcel.",
+            "booking_exists": "The shopper is asking whether the visit is booked.",
+        }[reading["topic"]]
+        events.append(model_event)
     decision = node["decision"]
     events.append(event("desk", "Policy", decision["title"], detail=decision["note"], evidence=node.get("evidence")))
     if decision["carrier_request"]:

@@ -2,7 +2,7 @@
 const stories = JSON.parse(document.getElementById('report').textContent);
 const by = id => document.getElementById(id);
 const rooms = ['shopper','carrier','desk'];
-const titles = {Model:'AI interpretation · recorded', Policy:'Booking rules', Support:'Support handoff', Timer:'Scheduled check'};
+const titles = {Model:'Agent’s next action', Policy:'Booking rules', Support:'Support handoff', Timer:'Scheduled check'};
 const delay = 4000;
 let key, path, position, automatic, phase, timer, due, remaining, inspectEvent, resumeOnClose;
 
@@ -32,9 +32,14 @@ function inspect(ev) {
   const body = by('inspection-body');
   body.replaceChildren();
   by('inspection-title').textContent = ev.actor === 'Model' ? 'What did the model contribute?' : (titles[ev.actor] || ev.actor);
+  if (ev.reading) body.append(node('p','',ev.reading));
   body.append(node('p','',ev.text));
   if (ev.detail && ev.detail !== ev.text) body.append(node('p','',ev.detail));
-  if (ev.without) body.append(node('h3','','Same email with the model off'),node('p','','“'+ev.without+'”'));
+  if (ev.without) {
+    body.append(node('h3','','Shopper email'),node('p','','“'+ev.evidence.email+'”'),
+      node('h3','','Agent reply with AI'),node('p','','“'+ev.with_model+'”'),
+      node('h3','','Agent reply with rules only'),node('p','','“'+ev.without+'”'));
+  }
   if (ev.evidence) {
     body.append(node('h3','',ev.actor === 'Model' ? 'Recorded input and output' : 'Case record'),
       node(typeof ev.evidence === 'string' ? 'p' : 'pre','',
@@ -65,23 +70,28 @@ function scrollRoom(room) {
 function clearPending() {
   rooms.forEach(room => {const p = by(room+'-pending'); p.replaceChildren(); p.hidden = true;});
 }
+function showReading(ev, email) {
+  by('ai-reading').hidden = !email;
+  by('reading-source').textContent = email ? '“'+email+'”' : '';
+  by('reading-result').textContent = ev ? ev.reading : 'Waiting to interpret this email.';
+  by('comparison').hidden = !ev?.comparison;
+  by('rules-result').textContent = ev?.comparison || '';
+  by('compare-replies').onclick = ev?.comparison ? () => inspect(ev) : null;
+}
 function work(ev,animate) {
   inspectEvent = ev;
-  const card = by('desk-lane');
-  card.classList.toggle('model',ev?.actor === 'Model');
-  by('work-label').textContent = ev ? (titles[ev.actor] || ev.actor) : 'Agent desk';
-  by('work-text').textContent = ev ? ev.text : 'Open the case and check what happened.';
-  by('desk-lane').querySelector('.baseline')?.remove();
-  if (ev?.without) by('work-text').after(node('p','baseline','With the model off, the same email gets a clarification question.'));
-  by('inspect').hidden = !ev || (!ev.evidence && !ev.detail && !ev.without);
+  by('work-label').textContent = ev ? (titles[ev.actor] || ev.actor) : 'Pickup agent';
+  by('work-text').textContent = ev ? ev.text : 'Ready to check the case.';
+  by('inspect').hidden = !ev || (ev.actor === 'Model' && !!ev.comparison) || (!ev.evidence && !ev.detail && !ev.without);
   if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     by('work-text').animate([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:440});
   }
 }
-function display(ev,animate) {
+function display(ev,animate,next) {
   if (ev.room === 'desk') {
     work(ev,animate);
     if (ev.actor === 'Model') {
+      showReading(ev,ev.evidence.email);
       const entry = by('shopper-feed').lastElementChild;
       if (entry && !entry.querySelector('button')) {
         const btn = node('button','source-note','See AI reading ↗');
@@ -90,7 +100,17 @@ function display(ev,animate) {
       }
     }
   }
-  else threadEntry(ev,animate);
+  else {
+    threadEntry(ev,animate);
+    if (next?.actor === 'Model' && next.evidence?.email === ev.text) {
+      showReading(null,ev.text);
+      work({actor:'Pickup agent',text:'Read the shopper’s own words to decide what to check.'},false);
+    } else if (ev.room === 'carrier' && ev.evidence) {
+      work({...ev,actor:ev.actor === 'Agent' ? 'Request to carrier' : 'Carrier evidence'},animate);
+    } else if (ev.decision) {
+      work({...ev.decision,evidence:ev.evidence},animate);
+    }
+  }
   if (animate) by('announce').textContent = (titles[ev.actor] || ev.actor)+'. '+ev.text;
 }
 function stop() {
@@ -104,8 +124,10 @@ function stop() {
 function renderHistory() {
   clearPending();
   for (const room of ['shopper','carrier']) by(room+'-feed').replaceChildren();
+  showReading(null,'');
   work(null,false);
-  events().slice(0,position+1).forEach(ev=>display(ev,false));
+  const history = events();
+  history.slice(0,position+1).forEach((ev,i)=>display(ev,false,history[i+1]));
   controls();
 }
 function controls() {
@@ -121,6 +143,8 @@ function controls() {
   by('play').disabled = fork();
   by('play').hidden = fork();
   by('play').setAttribute('aria-pressed',String(running));
+  by('retry').hidden = !finished || !path.slice(0,-1).some(id => story().nodes[id].choices.length > 1);
+  by('retry').textContent = key.startsWith('before-visit/') ? 'Try another outcome' : 'Try the other reply';
   by('next').disabled = atEnd() || running || paused;
   by('back').disabled = position === 0 && !phase;
   const finalState = events()[position].evidence?.case_state;
@@ -172,7 +196,7 @@ function schedule(type,ms) {
     phase = null;
     position++;
     const ev = events()[position];
-    display(ev,true);
+    display(ev,true,events()[position+1]);
     if (automatic && !atEnd()) schedule('reading',Math.min(3800,Math.max(1450,ev.text.length*25)));
     else {automatic = false;controls();}
   },ms);
@@ -220,6 +244,20 @@ function suspendDialog() {
   pause();
 }
 by('back').onclick = stepBack;
+by('retry').onclick = () => {
+  stop();
+  let previous;
+  do {
+    previous = path.pop();
+  } while (path.length > 1 && activeNode().choices.length < 2);
+  position = events().length-1;
+  by('announce').textContent = activeNode().prompt;
+  renderHistory();
+  const choices = activeNode().choices;
+  let nextIndex = choices.findIndex(([,target]) => target === 'address' && target !== previous);
+  if (nextIndex < 0) nextIndex = choices.findIndex(([,target]) => target !== previous);
+  by('choices').children[nextIndex].focus({preventScroll:true});
+};
 by('next').onclick = () => start(false);
 by('play').onclick = () => {
   if (timer !== null) {pause();return;}

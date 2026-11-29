@@ -37,20 +37,27 @@
   </header>
   <main>
     <div class="intro">
-      <div><h1>Missed return <em>pickups</em></h1><p>Follow one return from the pickup agent’s desk.</p></div>
+      <div><h1>Missed return <em>pickups</em></h1><p>Watch the pickup agent read an email, check the carrier and decide what to do.</p></div>
       <div class="view-switch" role="navigation" aria-label="Pickup workflow"><a id="recovery-link" href="#recovery">After a miss</a><a id="before-link" href="#before-visit/entrance">Before a pickup</a></div>
     </div>
     <section class="desk" aria-labelledby="case-title">
       <header class="case-head"><div><p class="eyebrow" id="case-group"></p><h2 id="case-title"></h2></div><span class="sim">Simulated case</span></header>
+      <section id="desk-lane" class="work" aria-label="Pickup agent’s desk">
+        <div id="ai-reading" hidden>
+          <div class="reading-head"><h3>AI reading</h3><span class="recorded">Recorded model output</span></div>
+          <p id="reading-source"></p><p id="reading-result"></p>
+          <p id="comparison" hidden><strong>Without AI</strong> <span id="rules-result"></span> <button id="compare-replies" type="button" aria-haspopup="dialog">Compare replies ↗</button></p>
+        </div>
+        <div class="agent-action"><div class="action-head"><h3 id="work-label">Pickup agent</h3><button id="inspect" aria-haspopup="dialog" type="button">Inspect <span aria-hidden="true">↗</span></button></div><p id="work-text"></p><div id="desk-pending" hidden></div></div>
+      </section>
       <div class="lanes">
         <section class="lane" id="shopper-lane" aria-labelledby="shopper-title"><div class="lane-head"><span class="badge"><svg class="icon"><use href="#i-mail"/></svg></span><div><h3 id="shopper-title">Shopper conversation</h3><p>Email &amp; booking link</p></div></div><div class="thread" id="shopper-thread" tabindex="0" aria-label="Shopper email history"><ol id="shopper-feed"></ol><p class="empty">No shopper email yet.</p><div id="shopper-pending" hidden></div></div></section>
         <section class="lane" id="carrier-lane" aria-labelledby="carrier-title"><div class="lane-head"><span class="badge"><svg class="icon"><use href="#i-truck"/></svg></span><div><h3 id="carrier-title">Carrier channel</h3><p>Dispatch, requests and carrier records</p></div></div><div class="thread" id="carrier-thread" tabindex="0" aria-label="Carrier activity history"><ol id="carrier-feed"></ol><p class="empty">No carrier update yet.</p><div id="carrier-pending" hidden></div></div></section>
       </div>
-      <section id="desk-lane" class="work" aria-label="Internal agent activity"><span class="work-icon"><svg class="icon"><use href="#i-agent"/></svg></span><div class="work-body"><div class="eyebrow" id="work-label">Agent desk</div><p id="work-text"></p><div id="desk-pending" hidden></div></div><button id="inspect" aria-haspopup="dialog" type="button">Inspect <span aria-hidden="true">↗</span></button></section>
       <div id="fork" hidden><p id="prompt"></p><div id="choices"></div></div>
       <div class="controls">
         <div class="meter"><span id="progress-label"></span><div class="track"><span id="progress"></span></div></div>
-        <div class="playback"><button id="back" aria-label="Previous event" title="Previous event"><svg class="icon"><use href="#i-back"/></svg></button><button id="play"></button><button id="next" aria-label="Play one event" title="Play one event"><svg class="icon"><use href="#i-arrow"/></svg></button></div>
+        <div class="playback"><button id="retry" type="button" hidden>Try the other reply</button><button id="back" aria-label="Previous event" title="Previous event"><svg class="icon"><use href="#i-back"/></svg></button><button id="play"></button><button id="next" aria-label="Play one event" title="Play one event"><svg class="icon"><use href="#i-arrow"/></svg></button></div>
       </div>
     </section>
     <p id="announce" class="sr-only" aria-live="polite" aria-atomic="true"></p>

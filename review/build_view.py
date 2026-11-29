@@ -48,7 +48,10 @@ def build_stories():
             raise ValueError("The opening email no longer follows the expected recovery path.")
         node = recovery_node(first["turns"][0], samples, model)
         if baseline:
-            next(e for e in node["events"] if e["actor"] == "Model")["without"] = baseline["turns"][0]["message"]
+            reading = next(e for e in node["events"] if e["actor"] == "Model")
+            reading["without"] = baseline["turns"][0]["message"]
+            reading["with_model"] = first["turns"][0]["message"]
+            reading["comparison"] = "It asks the shopper to explain what happened."
         nodes = {"start": node}
         slots = next(call["result"] for call in first["turns"][0]["tool_calls"] if call["tool"] == "carrier.available_slots")
         for code, window in slots.items():
@@ -58,7 +61,7 @@ def build_stories():
                     or window not in result["turns"][-1]["message"]):
                 raise ValueError("Expected one confirmed pickup.")
             nodes[code] = recovery_node(result["turns"][-1], samples, model)
-            node["choices"].append([day + " works", code])
+            node["choices"].append([result["turns"][-1]["event"], code])
         model_calls.clear()
         paused = run_case(case, text=message, reply=change["email"], classify=classify)
         if not model_calls[change["email"]]:
@@ -66,7 +69,17 @@ def build_stories():
         if paused["state"] != "HUMAN_REVIEW" or paused["bookings_created"]:
             raise ValueError("Address confirmation must precede booking.")
         nodes["address"] = recovery_node(paused["turns"][-1], samples, model)
-        node["choices"].append(["Report an old address", "address"])
+        def rules_for_reply(email):
+            return read_intent(email) if email == change["email"] else classify(email)
+
+        unchanged = run_case(case, text=message, reply=change["email"], classify=rules_for_reply)
+        if unchanged["state"] != "OFFERED" or unchanged["bookings_created"]:
+            raise ValueError("The rules-only reply no longer leaves the offer open.")
+        reading = next(e for e in nodes["address"]["events"] if e["actor"] == "Model")
+        reading["without"] = unchanged["turns"][-1]["message"]
+        reading["with_model"] = paused["turns"][-1]["message"]
+        reading["comparison"] = "It keeps the old offer open and asks for a time."
+        node["choices"].append([change["email"], "address"])
         node["prompt"] = "Choose the shopper’s reply"
         stories[key] = {"title": title, "group": "After a missed pickup", "nodes": nodes}
 

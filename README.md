@@ -2,7 +2,7 @@
 
 The shopper still has the parcel and has to ask the store what to do. After a verified miss, send the shopper new pickup options before they need to contact support. An email reply or a link can select an eligible replacement. If the carrier cannot confirm the visit, keep the request open and tell the shopper who will check it.
 
-[Open the agent’s desk](https://rp-ceo.github.io/pickup-recovery-demo/review/Pickup_Operations.html) and press **Play story**. The shopper describes waiting at home. A recorded local model interprets the email, then the workflow checks the carrier record. Shopper messages and carrier requests appear in separate threads. Try accepting Thursday or reporting an old address. **Inspect** shows the model output and what the same first email produced with the model off. **Case history** holds the completed steps and their evidence.
+[Open the agent’s desk](https://rp-ceo.github.io/pickup-recovery-demo/review/Pickup_Operations.html) and press **Play story**. The blue panel pairs the shopper’s words with a recorded model reading and the outcome for that email with the model switched off. The dark panel follows the pickup agent as it checks records and acts. Choose a time to see a confirmed booking. Select **Try the other reply** and send the message about the buzzer to see why the agent pauses the booking. **Inspect** opens the supporting record. **Case history** lists the tool calls.
 
 To try your own message from the project folder, run:
 
@@ -53,7 +53,7 @@ For an unscripted pre-visit email, the optional local model suggests which recor
 python agent/demo.py --triage-visit "I have to leave for work before the driver arrives" --ollama-model qwen2.5:1.5b
 ```
 
-Open the action after a shopper email marked **AI suggestion** to compare the recorded model output with the workflow’s decision. In a six-message spot check after prompt tuning, four suggestions matched the expected check. The model misread a midday scheduling conflict and a vague follow-up as address issues. [Messages and outputs](agent/visit_model_examples.json). Validate on unseen merchant messages before using suggestions for routing.
+On a pre-visit email with an **AI reading**, open **See AI reading** for the recorded model output. The adjacent agent panel shows which check the workflow performs. In a six-message spot check after prompt tuning, four suggestions matched the expected check. The model misread a midday scheduling conflict and a vague follow-up as address issues. [Messages and outputs](agent/visit_model_examples.json). Validate on unseen merchant messages before using suggestions for routing.
 
 The reminder, address review and attempted-pickup notice follow patterns in [FedEx pickup management](https://www.fedex.com/en-us/shipping/schedule-manage-pickups.html). In this simulation the carrier can amend a stop in place. A pilot must verify that capability with its carrier.
 
