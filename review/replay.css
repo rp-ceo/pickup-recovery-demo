@@ -122,3 +122,31 @@ dialog::backdrop{background:#061527ba;backdrop-filter:blur(3px)}
 #inspection-body summary{cursor:pointer;color:#214767;font-size:14px}
 #inspection-body details p{margin-top:6px}
 footer>span{flex:none}
+
+#free-reply{display:inline-block;color:#105387;font-size:13px;margin-top:8px}
+.inbox-grid{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}
+#live-form,#live-answer{padding:20px 23px;min-width:0}
+#live-form{background:#f1f6fc;border-right:1px solid var(--line)}
+#live-form label,#live-answer h4{display:block;font-size:13px;font-weight:650;margin:0 0 5px}
+#live-setup,#live-input{width:100%;border:1px solid #a7bbce;border-radius:8px;background:white;color:var(--ink);font:inherit;font-size:14px;padding:9px}
+#live-input{resize:vertical;min-height:88px}
+#live-context,#live-status,.live-note,.live-method{font-size:13px;color:#405a73;line-height:1.45}
+#live-context{margin:8px 0 18px}
+#live-status{margin-top:10px;min-height:1.45em}
+.live-buttons,.live-outcome{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.live-buttons{margin-top:8px}
+#live-send{border-radius:25px;padding:9px 18px;background:var(--brand);color:#00172d;font-weight:650}
+#live-reset,#live-retry{font-size:13px;text-decoration:underline;color:#154d75}
+#live-answer h3{font-size:21px;line-height:1.2}
+#live-answer h4{margin-top:15px;color:#204e76}
+#live-answer p,#live-answer li{font-size:14px;line-height:1.45}
+#live-answer blockquote{margin:12px 0;padding:7px 11px;border-left:3px solid #50a4e7;background:#eff7ff;overflow-wrap:anywhere}
+#live-answer ul{margin:0;padding-left:18px}
+#live-answer .live-method{margin-top:3px;font-size:12px}
+.live-outcome span{font-size:12px;color:#52677b}
+#live-answer details,#live-history{margin-top:12px;color:#304e6c;font-size:13px}
+#live-answer summary,#live-history summary{cursor:pointer}
+#live-answer pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:210px;overflow:auto}
+#live-history{padding:0 23px 10px}#live-history p{margin-top:9px;overflow-wrap:anywhere}
+.live-note{border-top:1px solid var(--line);padding:9px 23px;font-size:12px}
+@media(max-width:690px){.inbox-grid{grid-template-columns:1fr}#live-form{border-right:0;border-bottom:1px solid var(--line)}#live-form,#live-answer{padding:13px 15px}}

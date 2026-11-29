@@ -157,6 +157,7 @@ function controls() {
   const total = events().length - activeNode().events.length + longest(path.at(-1));
   by('progress').style.width = (100*(position+1)/total)+'%';
   by('fork').hidden = !fork();
+  by('free-reply').hidden = !fork() || !['recovery','carrier-alert'].includes(key);
   by('choices').replaceChildren();
   if (fork()) {
     by('prompt').textContent = activeNode().prompt;
@@ -222,12 +223,23 @@ function choose(next) {
 }
 function openCase() {
   const route = location.hash.substring(1);
+  const live = route === 'live';
+  by('story-desk').hidden = live;
+  by('live-desk').hidden = !live;
+  by('history').hidden = by('about').hidden = live;
+  for (const id of ['before-link','recovery-link','live-link']) by(id).removeAttribute('aria-current');
+  if (live) {
+    stop();
+    by('live-link').setAttribute('aria-current','page');
+    by('announce').textContent = '';
+    liveInbox.open();
+    return;
+  }
   key = Object.hasOwn(stories,route) ? route : route === 'before-visit' ? 'before-visit/entrance' : 'recovery';
   stop();
   path = ['start']; position = 0; resumeOnClose = false;
   by('case-title').textContent = story().title;
   by('case-group').textContent = story().group;
-  for (const id of ['before-link','recovery-link']) by(id).removeAttribute('aria-current');
   by(key.startsWith('before-visit/') ? 'before-link' : 'recovery-link').setAttribute('aria-current','page');
   by('announce').textContent = '';
   renderHistory();
@@ -244,6 +256,7 @@ function suspendDialog() {
   pause();
 }
 by('back').onclick = stepBack;
+by('free-reply').onclick = () => liveInbox.fromOffer();
 by('retry').onclick = () => {
   stop();
   let previous;

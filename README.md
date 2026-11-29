@@ -4,6 +4,8 @@ The shopper still has the parcel and has to ask the store what to do. After a ve
 
 [Open the agent’s desk](https://rp-ceo.github.io/pickup-recovery-demo/review/Pickup_Operations.html) and press **Play story**. The blue panel pairs the shopper’s words with a recorded model reading and the outcome for that email with the model switched off. The dark panel follows the pickup agent as it checks records and acts. Choose a time to see a confirmed booking. Select **Try the other reply** and send the message about the buzzer to see why the agent pauses the booking. **Inspect** opens the supporting record. **Case history** lists the tool calls.
 
+[Write to the live pickup agent](https://rp-ceo.github.io/pickup-recovery-demo/review/Pickup_Operations.html#live). Type an email, inspect the model’s reading and the simulated tool calls, then continue the same conversation. Start a new case to compare another reply. The browser downloads a compact English sentence encoder and Python on first use. The email is processed on the visitor’s device. The live inbox uses the same booking policy as the Python demo. The recorded stories use Qwen, while live browser inference uses [MinishLab’s Potion Base 8M](https://huggingface.co/minishlab/potion-base-8M). Unclear readings can lead to a clarification. A model suggestion alone cannot select a pickup slot.
+
 To try your own message from the project folder, run:
 
 ```sh

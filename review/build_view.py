@@ -104,6 +104,7 @@ if __name__ == "__main__":
     for token, content in {
         "__REPLAY_CSS__": (HERE / "replay.css").read_text(encoding="utf-8"),
         "__REPLAY_JS__": (HERE / "replay.js").read_text(encoding="utf-8"),
+        "__INBOX_JS__": (HERE / "live" / "ui.js").read_text(encoding="utf-8"),
         "__PICKUP_REPORT_JSON__": json.dumps(stories, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c"),
     }.items():
         if template.count(token) != 1:

@@ -63,7 +63,7 @@ AMENDMENT = re.compile(r"\b(?:move|reschedule|switch|change|instead|later time|d
                        r"(?:can.t|cannot|can not) (?:make|do|be home|be in)|won.t be (?:home|there)|doesn.t work|not available|"
                        r"cambiar|reprogramar|no puedo|no me va bien)\b")
 WEEKDAYS = tuple("monday tuesday wednesday thursday friday saturday sunday".split())
-PREFIX = re.compile(r"^(?:(?:please )?book(?: me)?(?: for)?|(?:please )?reserve|(?:please )?reserva(?:me)?(?: para)?|"
+PREFIX = re.compile(r"^(?:(?:please )?(?:book(?: me)?(?: for)?|put me down for|sign me up for)|(?:please )?reserve|(?:please )?reserva(?:me)?(?: para)?|"
                     r"please|on|i(?:'d like| would like| want)(?: to (?:choose|go with|take))?|"
                     r"i (?:prefer|choose|can do)|i(?:'ll| will) take|me (?:va|viene) bien|prefiero|elijo) ")
 SUFFIX = re.compile(r"(?: works(?: for me)?| is (?:fine|good)| sounds good| (?:is|would be) perfect(?: for me)?|"

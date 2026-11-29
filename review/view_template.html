@@ -38,9 +38,9 @@
   <main>
     <div class="intro">
       <div><h1>Missed return <em>pickups</em></h1><p>Watch the pickup agent read an email, check the carrier and decide what to do.</p></div>
-      <div class="view-switch" role="navigation" aria-label="Pickup workflow"><a id="recovery-link" href="#recovery">After a miss</a><a id="before-link" href="#before-visit/entrance">Before a pickup</a></div>
+      <div class="view-switch" role="navigation" aria-label="Pickup workflow"><a id="recovery-link" href="#recovery">After a miss</a><a id="before-link" href="#before-visit/entrance">Before a pickup</a><a id="live-link" href="#live">Write your own reply</a></div>
     </div>
-    <section class="desk" aria-labelledby="case-title">
+    <section class="desk" id="story-desk" aria-labelledby="case-title">
       <header class="case-head"><div><p class="eyebrow" id="case-group"></p><h2 id="case-title"></h2></div><span class="sim">Simulated case</span></header>
       <section id="desk-lane" class="work" aria-label="Pickup agent’s desk">
         <div id="ai-reading" hidden>
@@ -54,11 +54,29 @@
         <section class="lane" id="shopper-lane" aria-labelledby="shopper-title"><div class="lane-head"><span class="badge"><svg class="icon"><use href="#i-mail"/></svg></span><div><h3 id="shopper-title">Shopper conversation</h3><p>Email &amp; booking link</p></div></div><div class="thread" id="shopper-thread" tabindex="0" aria-label="Shopper email history"><ol id="shopper-feed"></ol><p class="empty">No shopper email yet.</p><div id="shopper-pending" hidden></div></div></section>
         <section class="lane" id="carrier-lane" aria-labelledby="carrier-title"><div class="lane-head"><span class="badge"><svg class="icon"><use href="#i-truck"/></svg></span><div><h3 id="carrier-title">Carrier channel</h3><p>Dispatch, requests and carrier records</p></div></div><div class="thread" id="carrier-thread" tabindex="0" aria-label="Carrier activity history"><ol id="carrier-feed"></ol><p class="empty">No carrier update yet.</p><div id="carrier-pending" hidden></div></div></section>
       </div>
-      <div id="fork" hidden><p id="prompt"></p><div id="choices"></div></div>
+      <div id="fork" hidden><p id="prompt"></p><div id="choices"></div><a id="free-reply" href="#live" hidden>Write your own reply instead ↗</a></div>
       <div class="controls">
         <div class="meter"><span id="progress-label"></span><div class="track"><span id="progress"></span></div></div>
         <div class="playback"><button id="retry" type="button" hidden>Try the other reply</button><button id="back" aria-label="Previous event" title="Previous event"><svg class="icon"><use href="#i-back"/></svg></button><button id="play"></button><button id="next" aria-label="Play one event" title="Play one event"><svg class="icon"><use href="#i-arrow"/></svg></button></div>
       </div>
+    </section>
+    <section id="live-desk" class="desk" aria-labelledby="live-title" hidden>
+      <header class="case-head"><div><p class="eyebrow">Live inbox</p><h2 id="live-title">Write to the pickup agent</h2></div><span class="sim">Simulated carrier</span></header>
+      <div class="inbox-grid">
+        <form id="live-form">
+          <label for="live-setup">Start with</label>
+          <select id="live-setup"><option value="offered">Two pickup times already offered</option><option value="first">The shopper writes first</option><option value="dispute">The driver marked the shopper unavailable</option></select>
+          <p id="live-context"></p>
+          <label for="live-input">Your shopper email</label>
+          <textarea id="live-input" maxlength="1200" rows="4" placeholder="Write what you would say to the store…" required></textarea>
+          <div class="live-buttons"><button type="submit" id="live-send" disabled>Send email</button><button type="button" id="live-reset" hidden>New case</button></div>
+          <p id="live-status" role="status"></p>
+          <button type="button" id="live-retry" hidden>Start a fresh case</button>
+        </form>
+        <div id="live-answer" aria-live="polite"><h3>Agent’s decision</h3><p>Send an email to see how the model reads it and what the pickup agent checks.</p></div>
+      </div>
+      <details id="live-history" hidden><summary>Earlier emails</summary><div></div></details>
+      <p class="live-note">English works best. Your text stays in this browser. Bookings and support handoffs are simulated.</p>
     </section>
     <p id="announce" class="sr-only" aria-live="polite" aria-atomic="true"></p>
   </main>
@@ -68,5 +86,6 @@
 <dialog id="inspection" aria-labelledby="inspection-title"><div class="dialog-head"><h2 id="inspection-title"></h2><button type="button" class="close" aria-label="Close details">×</button></div><div id="inspection-body"></div></dialog>
 <noscript>Enable JavaScript to play the case. The Python simulator is also available in the source repository.</noscript>
 <script id="report" type="application/json">__PICKUP_REPORT_JSON__</script>
+<script>__INBOX_JS__</script>
 <script>__REPLAY_JS__</script>
 </body></html>
