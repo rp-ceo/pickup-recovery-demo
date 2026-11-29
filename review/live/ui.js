@@ -14,7 +14,9 @@ const liveInbox = (() => {
     withdraw_return:'The shopper may want to keep the item.',
     parcel_unavailable:'The parcel may be unavailable for collection.',
     slot_choice:'The shopper is discussing a pickup window.',
-    time_question:'The shopper may be asking about a time.'
+    time_question:'The shopper may be asking about a time.',
+    visit_status:'The shopper wants to know whether to keep waiting for the driver.',
+    unattended_pickup:'The shopper is asking where they can leave the parcel.'
   };
   let worker, timeout, setup, pending, ready = false, busy = false, session = 0;
   let firstTicket = null;
@@ -23,7 +25,11 @@ const liveInbox = (() => {
   const questions = {
     earliest:'The shopper asked which window starts first.', first_end:'The shopper asked which window finishes first.',
     alternatives:'The shopper ruled out an offered time.', times:'The shopper is checking the available times.',
-    wait_home:'The original visit was confirmed missed.', conditional_cost:'The shopper wants to confirm the cost before booking.',
+    visit_status:'The carrier marked the original visit as missed. No replacement is booked.',
+    replacement_window:'The shopper asked about a future visit. The offered times still need a choice.',
+    unattended_pickup:'The carrier hasn’t approved a different handover.',
+    clarify_question:'The agent asks which part of the pickup the shopper means.',
+    conditional_cost:'The shopper wants to confirm the cost before booking.',
     paused:'The shopper asked us to wait.', conditional:'The shopper needs a more specific time.',
     conflicting_choice:'The shopper both accepted and declined the same time.', cost:'The shopper asked about the price.',
     offered_only:'The shopper is checking whether a visit is booked.', attempts:'The shopper asked about previous visits.',
@@ -61,6 +67,8 @@ const liveInbox = (() => {
       }
       case 'carrier.book_once':
         return ['Requested one pickup', String(r).startsWith('BK-') ? 'Booking confirmed · ' + r : String(r)];
+      case 'carrier.ask_for_update':
+        return ['Asked dispatch about the visit', 'Open inquiry · ' + r];
       case 'carrier.get_stop':
         return ['Checked the booked address', r.street + (r.flat ? ' · ' + r.flat : ' · Flat number missing')];
       case 'carrier.save_note':
@@ -79,10 +87,8 @@ const liveInbox = (() => {
   }
   function explain(d) {
     if (d.before) {
-      if (d.used_model) return 'AI picked up a possible address change. Support will verify the new stop before the agent changes the booking.';
+      if (d.used_model && d.state === 'REVIEW') return 'AI picked up a possible address change. Support will verify the new stop before the agent changes the booking.';
       if (d.state === 'DONE') return d.action;
-      if (d.state === 'ASK_UNIT' && d.calls.some(c=>c.tool === 'carrier.get_stop'))
-        return 'The carrier record is missing a flat number. The agent asks for it before dispatch.';
       return d.meaning + ' ' + d.action;
     }
     const terms = d.calls.find(c=>c.tool === 'merchant.check_rebooking_permission')?.result;
@@ -92,6 +98,9 @@ const liveInbox = (() => {
       : 'The shopper reported a different address. The agent paused booking until Support verifies it.';
     if (d.reason === 'Shopper marked unavailable') return (d.used_model ? readings[d.reading] + ' ' : '') + 'The driver marked the shopper unavailable. Support will compare both accounts before another visit.';
     if (d.reason === 'Shopper reports collection') return 'The shopper says the parcel has been handed over. The agent closed the offer and asked Support to verify the scan.';
+    if (d.state === 'WAITING_CARRIER') return 'Dispatch hasn’t confirmed the visit. The agent keeps one inquiry open and gives the shopper the next update time.';
+    if (d.offer && Object.keys(d.offer).length && ['visit_status','replacement_window','unattended_pickup'].includes(d.answer))
+      return (d.used_model ? readings[d.reading] + ' ' : '') + questions[d.answer] + ' The windows are still available.';
     if (d.state === 'OFFERED' && !d.had_offer) {
       if (d.used_model && d.reading === 'pickup') recognisedMiss = true;
       const start = d.used_model && d.reading === 'pickup' ? 'AI recognised a missed collection in the shopper’s message. ' : '';

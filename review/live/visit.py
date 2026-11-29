@@ -1,8 +1,9 @@
 import re
 from dataclasses import replace
 
-from intent import read_intent
-from messages import plain_spanish
+from intent import VISIT_QUESTIONS, read_intent
+from messages import MESSAGES, SPANISH, plain_spanish
+from reader import has_conflicting_report
 from readiness import Visit, check_visit
 
 
@@ -144,18 +145,43 @@ class BeforeVisit:
             return self.result(f"Shall I send “{self.pending}” to the driver for today’s pickup?",
                                "The shopper supplied directions for the booked building.", "Check the full address with the shopper.",
                                suggestions=[["Yes, save it", "Yes, save it"]])
-        self.pending = None
         explicit = read_intent(text)
         different_street = any(not re.fullmatch(KNOWN_STREET, match[0], re.I)
                                for match in STREET_ADDRESS.finditer(text))
-        model_change = not different_street and explicit == "unknown" and self.reader.read(text) == "address_change"
-        if different_street or explicit == "address_change" or model_change:
+        reading = explicit
+        if not different_street and (explicit == "unknown" or explicit in VISIT_QUESTIONS):
+            suggested = self.reader.read(text)
+            if explicit == "unknown" or has_conflicting_report(text, suggested, self.reader):
+                reading = suggested
+        if different_street or reading == "address_change":
+            self.pending = None
             self.support_task = {"booking": self.visit.booking_ref, "reason": "Verify new collection address"}
             self.state = "REVIEW"
             return self.result("It sounds like the street address may have changed. I’ve flagged the booking for Support to check with the carrier. The original address still stands.",
                                "The shopper may have moved to another address.",
-                               "Hold the amendment. Support must verify the new stop.", used_model=model_change,
+                               "Hold the amendment. Support must verify the new stop.", used_model=reading != explicit,
                                calls=[{"tool": "support.handoff", "result": self.support_task}])
+        if reading in VISIT_QUESTIONS:
+            record = self.dispatch.inspect()
+            spanish = bool(SPANISH.search(text))
+            if reading == "unattended_pickup":
+                english, translated = MESSAGES["Unattended pickup"]
+                advice = translated if spanish else english
+            elif spanish:
+                advice = "La recogida de hoy sigue programada. Procura que haya alguien en casa durante la franja. No tengo una hora más precisa."
+            else:
+                advice = "Today’s pickup is still scheduled. Please have someone there during the booked window. I don’t have an exact arrival time."
+            if self.pending:
+                prompt = f"¿Envío «{self.pending}» al conductor?" if spanish else f"Shall I send “{self.pending}” to the driver?"
+                suggestions = [["Sí, guárdalo", "Sí, guárdalo"]] if spanish else [["Yes, save it", "Yes, save it"]]
+            else:
+                prompt = "¿A qué piso deben llamar?" if spanish else "Which flat should the driver ring?"
+                suggestions = []
+            return self.result(advice + " " + prompt, "The shopper has a question about the booked visit.",
+                               "Check the existing stop and keep the address check open.",
+                               calls=[{"tool": "carrier.get_stop", "result": record}],
+                               used_model=reading != explicit, suggestions=suggestions)
+        self.pending = None
         self.state = "ASK_UNIT"
         return self.result(f"Is {STREET} still the right building? If so, send just the flat number, for example 4B. If you’ve moved, tell me.",
                            "The correct pickup address is still unclear.", "Leave the booking unchanged.",

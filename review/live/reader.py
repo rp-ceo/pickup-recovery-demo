@@ -5,6 +5,11 @@ import struct
 import unicodedata
 from pathlib import Path
 
+from intent import VISIT_QUESTIONS
+
+REVIEW_TOPICS = {"address_change", "already_collected", "courier_en_route", "parcel_unavailable",
+                 "repeat_miss", "visit_dispute", "withdraw_return"}
+
 EXAMPLES = {
     "pickup": (
         "I waited indoors all afternoon and nobody turned up.",
@@ -43,6 +48,19 @@ EXAMPLES = {
         "What time will the driver arrive?",
         "Which collection window starts earlier?",
         "Could you show me the available times?",
+    ),
+    "visit_status": (
+        "Can I head to work or do I need to wait for the driver?",
+        "Is it all right for me to leave the house for a bit?",
+        "Are they still coming to my door today?",
+        "How much longer am I supposed to sit around here?",
+        "I'm stuck indoors and I have errands to run. Is anybody still on the way?",
+        "Any ETA for the person coming to pick this up?",
+    ),
+    "unattended_pickup": (
+        "Could I put the parcel by the door for the driver to take?",
+        "Can the concierge hand it over for me while I'm out?",
+        "Is it okay to leave the box on the porch for collection?",
     ),
     "visit_dispute": (
         "According to the courier I wasn't there, but I was working at home.",
@@ -91,6 +109,17 @@ EXAMPLES = {
 }
 
 
+def sentences(text):
+    return [part.strip() for part in re.split(r"(?<=[.!?])\s+|\n+", text) if part.strip()]
+
+
+def has_conflicting_report(text, topic, reader):
+    if topic not in REVIEW_TOPICS:
+        return False
+    parts = sentences(text)
+    return len(parts) > 1 and any(not part.endswith("?") and reader.read(part) == topic for part in parts)
+
+
 def unit(vector):
     length = math.sqrt(sum(x * x for x in vector))
     return [x / length for x in vector] if length else vector
@@ -136,13 +165,32 @@ class Reader:
                     vector[i] += scale * value
         return unit(vector)
 
-    def read(self, text):
+    def match(self, text):
         vector = self.encode(text)
         scores = {}
         for label, example in self.examples:
             similarity = sum(a * b for a, b in zip(vector, example))
             scores[label] = max(scores.get(label, -1), similarity)
         first, second = sorted(scores, key=scores.get, reverse=True)[:2]
-        if scores[first] < 0.47 or scores[first] - scores[second] < 0.055:
-            return "unknown"
-        return first
+        candidate = first if scores[first] >= 0.47 else "unknown"
+        reading = candidate if scores[first] - scores[second] >= 0.055 else "unknown"
+        return candidate, reading
+
+    def read(self, text):
+        candidate, whole = self.match(text)
+        parts = sentences(text)
+        if not 2 <= len(parts) <= 6 or whole not in VISIT_QUESTIONS | {"unknown", "pickup"}:
+            return whole
+        topics = set()
+        for part in parts:
+            _, topic = self.match(part)
+            if topic == "unknown":
+                continue
+            if topic in REVIEW_TOPICS and not part.endswith("?"):
+                return topic
+            topics.add(topic)
+        if whole == "unknown" and len(topics) == 1:
+            topic = topics.pop()
+            if topic in VISIT_QUESTIONS or topic == candidate == "pickup":
+                return topic
+        return whole

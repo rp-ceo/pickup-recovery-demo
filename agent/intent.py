@@ -34,9 +34,9 @@ WORDS = re.compile(r"[a-z]+")
 STOP = set("a an the all my you has is at can i to for be in it of am me how and was are on help please".split())
 FINANCIAL = re.compile(r"\b(compensat\w*|reimburs\w*|refund|waiv\w*|voucher|store credit|"
                        r"pay me|charged|money back|double charge)\b", re.I)
-PICKUP_PRICING = re.compile(r"\b(?:fees?|costs?|how much|who (?:pays|covers)|(?:pay|paid) for|"
+PICKUP_PRICING = re.compile(r"\b(?:fees?|costs?|how much(?! (?:longer|time))|who (?:pays|covers)|(?:pay|paid) for|"
                             r"(?:a|any|another|extra|additional) charge|charge (?:me|my card)|"
-                            r"(?:have|need) to pay|(?:is|will) [^?!.]{0,32}\bfree)\b", re.I)
+                            r"(?:have|need) to pay|(?:is|will) [^?!.]{0,32}\bfree(?! to))\b", re.I)
 CONDITIONAL_FEE = re.compile(
     r"\b(?:if|assuming|provided|as long as)\b[^.!?;]{0,40}\b(?:no (?:charge|fee)|free of charge)\b", re.I)
 REFUND_STATUS = re.compile(
@@ -50,7 +50,7 @@ SHOP_STAFF = r"(?:shop assistant|(?:shop |store |counter )?clerk|shopkeeper)"
 HANDOVER_ES = (r"(?:se (?:lo|la|los|las) (?:di|dimos|entregue|entregamos)|"
                r"(?:(?:le )?(?:di|dio|dimos|dieron)|entregue|entrego|entregamos) (?:el paquete|la caja)) "
                r"(?:al |a la |a un |a una )(?:dependient[ea]|encargad[oa]|emplead[oa]|"
-               r"mensajer[oa]|carter[oa]|transportista|repartidor(?:a)?)")
+               r"mensajer[oa]|carter[oa]|transportista|conductor(?:a)?|repartidor(?:a)?)")
 COMPLETED_COLLECTION = (
     r"(?:was|got|has been) (?:already |finally )?(?:collected|picked up|dropped off)",
     rf"(?:dropped|handed) {PARCEL} (?:off|in) (?:at|to) "
@@ -145,11 +145,47 @@ CANCEL_REQUEST = re.compile(
     r"^(?:please )?cancel(?: (?:it|this|that|the booking|the appointment))?[.! ]*$", re.I,
 )
 COURIER_ON_WAY = re.compile(
-    r"\b(?:courier|driver)(?:'s| is| was|(?: just)? (?:said|says|told me|called|texted|messaged))\s+"
+    r"\b(?:(?:courier|driver|van|truck|he|she|they)(?:'s|'re| is| are| was)|"
+    r"(?:courier|driver|dispatch|they|she|he)(?: just)? (?:said|says|told me|called|texted|messaged))\s+"
     r"[^.!?]{0,60}?\b(?:on (?:my|his|her|their|the) way|heading (?:here|over|to (?:me|my address))|"
-    r"still coming|will (?:still )?(?:come|arrive|be here)|running late|outside|at (?:my|the) door|"
+    r"(?:still )?coming|will (?:still )?(?:come|arrive|be here)|running late|outside|at (?:my|the) door|in (?:my|the|our) driveway|"
     r"(?:\d+|a few|five|ten|fifteen|twenty|thirty) (?:min(?:ute)?s?|hours?) (?:away|out))\b", re.I,
 )
+DRIVER_ARRIVAL_ES = re.compile(
+    r"\b(?:esta|sigue|viene|llega|llegara) (?:de camino|en camino|en la puerta|"
+    r"(?:a|en) (?:\d+|unos|pocos|cinco|diez|quince|veinte) minutos?)\b")
+UNCERTAIN_ARRIVAL = re.compile(r"\b(?:if|whether|not sure|don't know|no se|si|no estoy segur[oa])\b")
+SELF_QUESTION = re.compile(r"\b(?:(?:can|could|may|should|must|do|am|are) (?:we|i)|puedo|podemos|debo|deberia|tengo que)\b")
+
+
+def reports_arrival(text):
+    for part in re.findall(r"[^.,!?¿;\n]+[.,!?;]?", text):
+        arrival = COURIER_ON_WAY.search(part) or DRIVER_ARRIVAL_ES.search(part)
+        if not arrival or UNCERTAIN_ARRIVAL.search(part[:arrival.start()]):
+            continue
+        if not part.endswith("?") or SELF_QUESTION.search(part[arrival.end():]):
+            return True
+    return False
+
+
+VISIT_QUESTIONS = {"visit_status", "unattended_pickup"}
+LEAVE_PARCEL = re.compile(r"\b(?:leave|put|dejar) (?:it|them|(?:the|my|our|el|la|mi) "
+                         r"(?:box|parcel|package|return|paquete|caja))\b|\b(?:dejarlo|dejarla)\b|"
+                         r"\b(?:take|collect|pick up) .{0,28}?from (?:my |the )?(?:porch|doorstep|concierge|reception)\b")
+WAIT_AT_HOME = (r"keep waiting|wait(?:ing)? (?:in|around|at home|for (?:the |my )?(?:driver|courier))|"
+                r"(?:stay|be|remain) (?:at home|home|indoors|here)|stay in|(?:stick|hang) around")
+LEAVE_HOME = (r"(?:can|may) (?:i|we) (?:go|leave)(?: now| yet)?(?=[?!.]|$)|"
+              r"(?:pop|nip|step|head|go|duck) out|(?:pop|nip) to|free to (?:go|leave)|leave (?:now|yet|the house|my (?:home|place))")
+DRIVER_STATUS = (r"(?:driver|courier|anyone|anybody|someone|they) (?:is |are )?(?:still |actually )?(?:coming|due|on (?:the|their) way)|"
+                 r"where(?:'s| is) (?:the|my|your) (?:driver|courier)")
+VISIT_STATUS_ES = (r"(?:puedo|podemos) (?:ya )?(?:salir|ir(?:me|nos)?)|quedarme|seguir esperando|esperar (?:en casa|al repartidor)|"
+                   r"si salgo|(?:esta|sigue|viene) (?:todavia |aun )?(?:de |en )?camino|"
+                   r"(?:va a venir|viene) (?:alguien|el (?:mensajero|repartidor))|(?:mensajero|repartidor) va a pasar")
+WAIT_FOR_VISIT = re.compile(rf"\b(?:{WAIT_AT_HOME}|{LEAVE_HOME}|{DRIVER_STATUS}|{VISIT_STATUS_ES})\b")
+
+VISIT_AT_ADDRESS = re.compile(r"\b(?:anyone|someone|the (?:driver|courier)) (?:still )?(?:due|coming) (?:at|to) this address\b")
+
+
 ADDRESS_CHANGE = re.compile(
     r"\b(?:use|collect (?:it |the (?:parcel|box) )?from|come to) (?:my |our |the )?"
     r"(?:office|workplace|home|flat|building|shop|house)(?: address)? instead\b|"
@@ -222,7 +258,7 @@ PARTIAL_COLLECTION = re.compile(
 ES_OBJECT = r"(?:(?:el|mi|nuestro|este) (?:paquete|bulto|envio)|(?:la|mi|nuestra|esta) (?:caja|devolucion))"
 ES_TRANSFER = (r"(?:(?:he|has|ha|hemos|han) (?:dejado|llevado|entregado|enviado|depositado|mandado)|"
                r"deje|dejo|dejamos|lleve|llevo|llevamos|entregue|entrego|entregamos|envie|envio|deposite|mando)")
-ES_DESTINATION = rf"(?:en |a |al |por |con )(?:un |una |el |la )?(?:{DROP_POINT_ES}|mensajero|repartidor|transportista|tienda)"
+ES_DESTINATION = rf"(?:en |a |al |por |con )(?:un |una |el |la )?(?:{DROP_POINT_ES}|mensajero|repartidor|transportista|conductor(?:a)?|tienda)"
 ES_HANDOVER = (rf"(?:lo |la ){ES_TRANSFER} (?:ya |ayer )?{ES_DESTINATION}|"
                rf"(?:lo |la )(?:he |ha |han |hemos )?entregado\b|"
                rf"{ES_TRANSFER} {ES_OBJECT} (?:ya |ayer )?{ES_DESTINATION}")
@@ -239,8 +275,6 @@ SPANISH_INTENTS = (
                     r"(?:ni )?ayer (?:ni|y) hoy|(?:ni )?hoy (?:ni|y) ayer|"
                     r"ninguna de las dos (?:citas|visitas|recogidas)|"
                     r"(?:en )?las dos ocasiones[^.!?]{0,45}(?:nadie vino|no vino))\b"),
-    ("courier_en_route", r"\b(?:esta en camino|esta en la puerta)\b"),
-
     ("already_collected", rf"\b(?:{ES_HANDOVER}|{HANDOVER_ES}|(?:lo |la )?(?:entregue|deje) (?:el paquete |la caja )?"
                           r"(?:al (?:mensajero|repartidor)|en (?:un|el) (?:punto|locker|buzon)|en correos)|"
                           rf"(?:lo |la )?(?:lleve|entregue|deje) (?:el paquete |la caja )?"
@@ -338,6 +372,7 @@ TRANSFER_ACTION = re.compile(r"\b(?:dejado|depositado|entregado|enviado|llevado|
 
 OTHER_HOLDER = re.compile(
     rf"\b(?:[\w'-]+ (?:already |now |still )?(?:has|holds|kept) {PARCEL}|"
+    rf"(?:left|placed) {PARCEL} with (?:my|the|our|a) (?:concierge|neighbou?r|doorman|receptionist)|"
     rf"(?:lo|la) (?:tiene|tienen|guarda|guardan) (?:el |la |mi |un |una )?(?:tienda|transportista|vecin[oa]|"
     r"mensajero|repartidor|carter[oa]|ellos|ellas)|(?:el paquete|la caja) (?:esta|sigue|se quedo) con (?:el|la|mi|un|una) )")
 CUSTODY_WORDS = re.compile(r"\b(?:box|parcel|package|paquete|caja|bulto|correos|post office|locker|taquilla)\b")
@@ -427,6 +462,7 @@ CHANGED_VISIT = re.compile(
 
 def booking_concern(message):
     text = plain_spanish(message).replace("\u2019", "'")
+    text = VISIT_AT_ADDRESS.sub("driver due here", text)
     if COLLECTION_QUESTION.search(text) or any(DOUBTS_COLLECTION.search(text[:match.start()])
                                                for match in ALREADY_COLLECTED.finditer(text)):
         return True
@@ -434,6 +470,15 @@ def booking_concern(message):
                and not PARCEL_STILL_HERE.fullmatch(part.strip())
                and not (PARCEL_STILL_HERE.search(text) and NEGATED_TRANSFER.search(part))
                for part in CLAUSE_BREAK.split(text))
+
+
+def visit_question(text):
+    if "?" in text or "¿" in text or SELF_QUESTION.search(text):
+        if LEAVE_PARCEL.search(text):
+            return "unattended_pickup"
+        if WAIT_FOR_VISIT.search(text):
+            return "visit_status"
+    return None
 
 
 def explicit_intent(text):
@@ -472,7 +517,7 @@ def explicit_intent(text):
         return "parcel_unavailable"
     if PARCEL_STILL_HERE.search(normalized) and re.search(r"\b(?:wait(?:ed|ing)?|watch(?:ed|ing)?|esperando)\b", normalized):
         return "pickup"
-    if COURIER_ON_WAY.search(text):
+    if reports_arrival(normalized):
         return "courier_en_route"
     if REFUND_STATUS.search(text) and not PICKUP_PRICING.search(text):
         return "refund_status"
@@ -482,6 +527,9 @@ def explicit_intent(text):
         return "money"
     if REPEAT.search(text) or len(set(DATED_NO_SHOW.findall(text.casefold()))) > 1:
         return "repeat_miss"
+    question = visit_question(normalized)
+    if question and not disputes_absence(text):
+        return question
     if unverified_update(text):
         return "visit_update"
     if FRUSTRATED.search(text):

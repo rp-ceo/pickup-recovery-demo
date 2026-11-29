@@ -43,8 +43,8 @@ OFFER_QUESTION = re.compile(r"^(?:what|which|how|when|is|are|can|could|would|doe
                             r"cuando|como|que|cual|puedo|podemos|esta disponible)\b")
 EARLIEST = re.compile(r"\b(?:earlier|earliest|soonest|comes first|starts first|happens first|primero|mas temprano)\b")
 EARLIEST_END = re.compile(r"\b(?:ends?|finishes?) (?:first|earliest|soonest)\b")
-DECLINE = re.compile(r"(?:(?:the |el )?(" + WEEKDAY + r") (?:doesn't work|does not work|"
-                     r"isn't good|is no good|no me (?:va|viene) bien)(?: for me)?|"
+DECLINE = re.compile(r"(?:(?:the |el )?(" + WEEKDAY + r")(?:'s no good| (?:doesn't work|does not work|won't work|"
+                     r"isn't good|is no good|no me (?:va|viene) bien))(?: for me)?|"
                      r"(?:i can.t (?:do|make)|no puedo el) (" + WEEKDAY + r"))")
 EITHER = re.compile(r"(?:(?:either )?" + WEEKDAY + r" or " + WEEKDAY + r" (?:is (?:fine|good)|works)(?: for me)?|"
                     r"i can do either " + WEEKDAY + r" or " + WEEKDAY + r")")
@@ -158,6 +158,12 @@ def requested_day(message):
     return destination[0].capitalize() if len(destination) == 1 else None
 
 
+def asks_about_replacement(message):
+    text = plain(message)
+    return bool(DAY.search(text) or re.search(r"\b(?:tomorrow|manana|(?:next|new|replacement|offered) "
+                                               r"(?:date|visit|pickup|window|slot)|(?:nueva|proxima) recogida)\b", text))
+
+
 @dataclass(frozen=True)
 class Reply:
     discusses_offer: bool = False
@@ -194,8 +200,6 @@ def part_of_day(start):
     return "afternoon" if start.hour < 16 else "evening"
 
 
-WAIT_AT_HOME = re.compile(r"(?:do (?:i|we) (?:still )?(?:need|have) to (?:wait|stay)(?: (?:at )?home| in)?"
-                          r"|should (?:i|we) (?:still |keep )?(?:wait(?:ing)?|stay(?: at home)?))(?: (?:for (?:the )?(?:driver|courier)|today|now))*")
 FEE_CONDITION = re.compile(rf"({WEEKDAY})(?: (morning|afternoon|evening))? (?:works?(?: for me)?|would (?:work|be fine)|is (?:fine|okay)) "
                            r"(?:only )?(?:if|as long as|provided) (?:there(?:'s| is) no (?:fee|charge)|it(?:'s| is) free|i (?:won't|don't) (?:have to )?pay)")
 EXCEPT_DAY = re.compile(rf"(?:(?:can|could) (?:they|you|the driver) (?:come|collect) )?(?:any ?time|any day|any day works|anything) (?:except|but) ({WEEKDAY})")
@@ -212,8 +216,6 @@ def read_choice(case, message):
     body = re.sub(r"(?im)^\s*p\.?s[.:]\s*", "", message)
     clauses = [plain(part) for part in re.split(r"[.!;\n]+", body) if part.strip()]
     starts = case.offered_starts
-    if WAIT_AT_HOME.fullmatch(text):
-        return Reply(True, answer="wait_home")
     price = FEE_CONDITION.fullmatch(text)
     if price:
         windows = tuple(k for k, start in starts.items() if start.strftime("%a").lower() == price[1][:3]
@@ -260,6 +262,9 @@ def read_choice(case, message):
         return Reply(True, answer="cost")
     if question and OFFER_STATUS.fullmatch(text):
         return Reply(True, answer="offered_only", windows=mentioned)
+    decline = DECLINE.search(text)
+    if len(named) == 1 and decline and (decline[0] == text or re.search(r"\b(?:else|other|more times|instead)\b", text)):
+        return Reply(True, answer="alternatives", windows=tuple(slot for slot in case.offered if slot not in mentioned))
     if TIME_LIMIT.search(text) or EXACT_TIME.search(text):
         return Reply(True, answer="conditional", windows=mentioned)
     if question and named and not mentioned:
@@ -272,8 +277,6 @@ def read_choice(case, message):
             earliest = min(case.offered_starts, key=case.offered_starts.get)
             return Reply(True, answer="earliest", windows=(earliest,))
         return Reply(True, answer="times", windows=mentioned)
-    if DECLINE.fullmatch(text):
-        return Reply(True, answer="alternatives", windows=tuple(slot for slot in case.offered if slot not in mentioned))
     if not excluded and EITHER.fullmatch(text) and len(named) == 2 and mentioned:
         available_days = {case.offered_starts[slot].date() for slot in mentioned}
         if len(available_days) == len(mentioned):
@@ -313,4 +316,4 @@ def read_choice(case, message):
         if question:
             return Reply(True, answer="times", windows=(slot,))
         return Reply(True, slot)
-    return Reply(bool(matches))
+    return Reply(bool(matches), answer="clarify_question" if question and not matches else "")

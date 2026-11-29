@@ -8,13 +8,14 @@ def plain_spanish(text):
                    if not unicodedata.combining(c))
 
 
-SPANISH = re.compile(r"\b(?:mensajero|repartidor|recogida|recoger|paquete|jueves|miércoles|miercoles|"
+SPANISH = re.compile(r"\b(?:mensajero|repartidor|conductor(?:a)?|recogida|recoger|paquete|jueves|miércoles|miercoles|"
                      r"caja|bulto|cartero|cartera|taquilla|transportista|timbre|lunes|martes|viernes|sábado|sabado|domingo|opción|gracias|sí|perfecto|vinieron|vin[oí]|"
                      r"devolución|recogieron|reembolso|cobrar|dirección|entregué|dejé|llevó|"
                      r"ha venido|días seguidos|dependient[ea]|encargad[oa]|se (?:lo|la) di|"
                      r"devolverlo|devolverla|me lo quedo|me la quedo|hace falta que vengan|lo recojan|"
                      r"segunda vez|tercera vez|nadie|punto de entrega|correos|reserva(?:da)?|referencia|"
-                     r"qu[eé] hora|por (?:tu|la) ayuda)\b", re.I)
+                     r"qu[eé] hora|por (?:tu|la) ayuda|puedo|podemos|debo|deber[ií]a|quedarme|esperando|"
+                     r"tengo que|sigue en camino|viene de camino|alguien|todav[ií]a|dejarlo|dejarla|si salgo)\b", re.I)
 DAYS = {"Mon": "lun", "Tue": "mar", "Wed": "mié", "Thu": "jue", "Fri": "vie", "Sat": "sáb", "Sun": "dom"}
 MONTHS = dict(zip("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(),
                   "ene feb mar abr may jun jul ago sep oct nov dic".split()))
@@ -315,9 +316,25 @@ MESSAGES = {
     ),
     "Original window": (
         "The scheduled pickup window ends {end:%a %d %b at %H:%M %Z}. I can't confirm when the courier "
-        "will arrive.",
+        "will arrive. Please have someone there during the booked window. If there’s no update, I’ll check again when it ends.",
         "La franja de recogida termina el {end:%d/%m a las %H:%M %Z}. Todavía no tengo una hora de "
-        "llegada confirmada.",
+        "llegada confirmada. Procura que haya alguien en casa durante la franja. Si no hay novedades, volveré a comprobarlo cuando termine.",
+    ),
+    "Unattended pickup": (
+        "I don’t have the carrier’s approval to collect an unattended parcel or collect it from someone else. Please keep it with you.",
+        "No tengo autorización del transportista para recoger el paquete sin que estés o en casa de otra persona. Consérvalo contigo.",
+    ),
+    "Wait for booked window": (
+        "Please have someone there during the booked window. The carrier hasn’t given a more precise arrival time.",
+        "Procura que haya alguien en casa durante la franja reservada. El transportista no ha dado una hora de llegada más precisa.",
+    ),
+    "Upcoming visit": (
+        "You don’t need to wait at home now. Please have someone there during the booked window.",
+        "Ahora puedes salir. Procura que haya alguien en casa durante la franja reservada.",
+    ),
+    "Replacement window ended": (
+        "Your replacement window has ended. The carrier hasn’t confirmed collection or a later visit. Support will check with dispatch.",
+        "La franja de la nueva recogida ha terminado. El transportista no ha confirmado la recogida ni otra visita. Soporte lo consultará.",
     ),
     "Awaiting carrier reply": (
         "The carrier hasn't acknowledged the new booking yet. I'll check the original request.",
@@ -415,9 +432,17 @@ def answer_offer(case, choice):
     if choice.answer == "attempts":
         return ("El transportista registra una recogida fallida para esta devolución." if spanish else
                 "The carrier has recorded one missed pickup for this return.")
-    if choice.answer == "wait_home":
-        return ("El transportista ha confirmado que perdió la visita. Ya no tienes que esperar esa visita." if spanish else
-                "No. The carrier confirmed it missed the original visit. You can leave home. A new visit still needs your confirmation.")
+    if choice.answer == "visit_status":
+        return ("Puedes salir. El transportista ha dado la visita original por fallida. Aún no hay otra recogida reservada." if spanish else
+                "You can leave home. The carrier marked the original pickup as missed. No replacement is booked yet.")
+    if choice.answer == "replacement_window":
+        return ("Aún no hay otra recogida reservada. Si eliges una franja, procura que haya alguien en casa durante ese horario." if spanish else
+                "No replacement is booked yet. If you choose a window, please have someone there during that time.")
+    if choice.answer == "unattended_pickup":
+        return shopper_message(case, "Unattended pickup")
+    if choice.answer == "clarify_question":
+        return ("El transportista ha dado la visita original por fallida y aún no hay otra reservada. ¿Qué necesitas saber de la recogida?" if spanish else
+                "The carrier marked the original visit as missed and no replacement is booked. What would you like me to check about the pickup?")
     if choice.answer == "conditional_cost":
         return (f"La tienda cubre la recogida. ¿Quieres que reserve {options}?" if spanish else
                 f"The store covers the pickup. You pay nothing. Shall I book {options}?")

@@ -4,9 +4,9 @@ from datetime import datetime, timedelta, timezone
 
 from carrier import IncompleteCarrierRecord, LostAcknowledgement
 from choices import DISPUTED_BOOKING, Reply, plain, asks_booking_details, can_read_booking, change_after_booking, is_acknowledgement
-from choices import read_choice, requested_day
+from choices import asks_about_replacement, read_choice, requested_day
 from email_reply import current_reply
-from intent import CONFIRM_RETURN, PICKUP_PRICING, REPORTED_SCAN, SCAN_QUESTION, asks_scan
+from intent import CONFIRM_RETURN, PICKUP_PRICING, REPORTED_SCAN, SCAN_QUESTION, VISIT_QUESTIONS, asks_scan
 from intent import booking_concern, disputes_absence, explicit_intent, read_intent, unclear_custody
 from messages import SPANISH, answer_offer, checking_carrier, confirmed, language_help, offer_message
 from messages import reply_language, shopper_message, simple_foreign_reply
@@ -175,9 +175,12 @@ def present_windows(case, tools, *, refresh=False, choose_again=False, repeat_of
     if case.shown_slots == ():
         return case.reply(state, answer_offer(case, choice))
     notice = offer_message(case, changed, repeat_offer or choose_again, complaint)
-    if choice and not changed:
+    if choice and (not changed or choice.answer in VISIT_QUESTIONS or choice.answer == "replacement_window"):
         notice = answer_offer(case, choice) + " " + notice
-    return case.reply(state, notice)
+    result = case.reply(state, notice)
+    if choice and choice.answer:
+        result["answer"] = choice.answer
+    return result
 
 
 def handle(case, tools, message, *, selected_slot=None, offer_number=None, message_id=None,
@@ -336,8 +339,10 @@ def after_confirmation(case, tools, message, new_message, new_request, classify)
     intent = None
     if new_request and not detail_question:
         intent = classify(message)
-        detail_question = (intent == "booking_details" and can_read_booking(message)
-                           and explicit_intent(message) is None)
+        detail_question = ((intent in VISIT_QUESTIONS and not booking_concern(message)
+                            and not unclear_custody(message) and not change_after_booking(message, case.accepted_start))
+                           or (intent == "booking_details" and can_read_booking(message)
+                               and explicit_intent(message) is None))
     clarify = (new_request and not detail_question and intent in {"unknown", "complaint", "booking_details"}
                and not booking_concern(message) and not change_after_booking(message, case.accepted_start))
     if not new_request or detail_question or clarify:
@@ -348,8 +353,16 @@ def after_confirmation(case, tools, message, new_message, new_request, classify)
                            "Check the current booking and its confirmation before replying to the shopper.")
         if case.collection_scan_observed_at is not None:
             return case.reply(State.RESOLVED, shopper_message(case, "Collection on record"))
-        if scan_question or (case.accepted_end and tools.now >= datetime.fromisoformat(case.accepted_end)):
+        window_ended = case.accepted_end and tools.now >= datetime.fromisoformat(case.accepted_end)
+        if window_ended and intent == "visit_status":
+            return handoff(case, tools, "Replacement window ended", "Check the booked visit with dispatch before arranging another pickup.")
+        if scan_question or window_ended:
             return case.reply(State.RESOLVED, shopper_message(case, "No collection scan", window=case.accepted_window))
+        if intent in VISIT_QUESTIONS:
+            advice = "Unattended pickup" if intent == "unattended_pickup" else "Wait for booked window"
+            if intent == "visit_status" and tools.now < datetime.fromisoformat(case.accepted_start):
+                advice = "Upcoming visit"
+            return case.reply(State.RESOLVED, confirmed(case, booking) + " " + shopper_message(case, advice))
         if new_message and is_acknowledgement(case, message):
             return case.reply(State.RESOLVED, shopper_message(case, "Thanks") + " " + confirmed(case, booking))
         if clarify:
@@ -408,7 +421,7 @@ def check_request(case, tools, message, intent):
                        "Returns Support")
     pickup_intents = {"complaint", "pickup", "money", "courier_en_route", "repeat_miss", "address_change",
                       "already_collected", "partial_collection", "visit_update", "visit_dispute"}
-    needs_clarification = intent not in pickup_intents
+    needs_clarification = intent not in pickup_intents and intent not in VISIT_QUESTIONS
     if needs_clarification and (case.state == State.NEEDS_CLARIFICATION or (case.state == State.OPEN and message)):
         if case.state != State.NEEDS_CLARIFICATION or case.waiting_since is None:
             case.waiting_since = case.opened_at
@@ -589,19 +602,24 @@ def decide(case, tools, message, selected_slot, offer_number, replay, classify):
     if case.offered and new_request and (conflicting_button or (booking_concern(message) and not price_checked and choice.answer != "paused") or unfamiliar_change):
         return handoff(case, tools, "Offer withdrawn",
                        "Check the latest message and carrier evidence before issuing a fresh offer.")
-    if case.offered and new_request and unclear_custody(message):
+    if (case.offered or intent in VISIT_QUESTIONS) and new_request and unclear_custody(message):
         case.waiting_since = tools.now
         return case.reply(State.CHECK_POSSESSION, shopper_message(case, "Check possession"))
     response = check_visit(case, tools, record)
     if response is not None:
+        if intent == "unattended_pickup" and case.state in {State.WAITING_CARRIER, State.WINDOW_OPEN}:
+            return case.reply(case.state, shopper_message(case, "Unattended pickup") + " " + response["message"])
         return response
+    if intent in VISIT_QUESTIONS and not choice.slot:
+        future = intent == "visit_status" and asks_about_replacement(message)
+        choice = Reply(True, answer="replacement_window" if future else intent)
     from_shopper = selected_slot is not None or new_request
     if case.offered and (case.email_expired(tools.now) or
                          (not from_shopper and not any(tools.accepts_pickup(t) for t in case.offered_starts.values()))):
         case.reply(State.AWAITING_REPLY, shopper_message(case, "Offer ended"))
     if case.state == State.AWAITING_REPLY:
         if from_shopper:
-            return present_windows(case, tools, refresh=True)
+            return present_windows(case, tools, refresh=True, choice=choice if intent in VISIT_QUESTIONS else None)
         return case.reply(State.AWAITING_REPLY, case.last_reply)
     complaint = message if intent == "complaint" else None
     if case.offered and new_request and not choice.discusses_offer:

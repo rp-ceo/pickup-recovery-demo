@@ -3,7 +3,7 @@
   const dialog = el('guide'), card = el('guide-card'), spot = el('guide-spot');
   const opener = el('guide-open'), next = el('guide-next'), back = el('guide-back');
   let steps, index, origin, previousFocus, frame, observed;
-  const resize = new ResizeObserver(updatePosition);
+  const resize = new ResizeObserver(reframe);
 
   function tourSteps() {
     const live = !el('live-desk').hidden;
@@ -33,42 +33,33 @@
        'Explore a silent carrier or a disputed visit. Choose Quick guide any time to see these steps again.']
     ];
   }
-  function layout() {
+  function target() {
+    const space = card.getBoundingClientRect().top - 32;
+    if (observed.offsetHeight > space)
+      return observed.querySelector('h3, textarea, button') || observed;
+    return observed;
+  }
+  function drawSpot() {
+    if (!dialog.open) return;
+    const r = target().getBoundingClientRect();
+    const left = Math.max(2,r.left - 4), top = Math.max(2,r.top - 4);
+    const right = Math.min(dialog.clientWidth - 2,r.right + 4);
+    const bottom = Math.min(card.getBoundingClientRect().top - 10,r.bottom + 4);
+    Object.assign(spot.style,{left:left+'px',top:top+'px',width:Math.max(0,right-left)+'px',height:Math.max(0,bottom-top)+'px'});
+  }
+  function reveal() {
     frame = 0;
     if (!dialog.open) return;
-    const gap = 12, inset = 9, w = dialog.clientWidth, h = dialog.clientHeight;
-    const c = card.getBoundingClientRect();
-    let anchor = observed, r = anchor.getBoundingClientRect();
-    const fitsBeside = b => b.right + gap + c.width + inset + 4 <= w || b.left >= c.width + gap + inset + 4;
-    if (!fitsBeside(r) && r.height + c.height + 2*inset + gap + 8 > h) {
-      anchor = observed.querySelector('h3, textarea, button') || observed;
-      r = anchor.getBoundingClientRect();
+    const r = target().getBoundingClientRect();
+    const bottom = card.getBoundingClientRect().top - 16;
+    if (r.top < 8 || r.bottom > bottom) {
+      const distance = r.top < 8 ? r.top - 12 : r.bottom - bottom;
+      window.scrollBy({top:distance,behavior:'instant'});
     }
-    if (!fitsBeside(r) && r.bottom + gap + c.height + inset + 4 > h && r.top < c.height + gap + inset + 4) {
-      const down = r.bottom + 4 + gap + c.height + inset - h;
-      const up = c.height + gap + inset + 4 - r.top;
-      const room = document.documentElement.scrollHeight - h - window.scrollY;
-      if (room >= down || window.scrollY < up) window.scrollBy({top:Math.min(down,Math.max(0,room)),behavior:'instant'});
-      else window.scrollBy({top:-up,behavior:'instant'});
-      r = anchor.getBoundingClientRect();
-    }
-    const left = Math.max(2,r.left - 4), top = Math.max(2,r.top - 4);
-    const right = Math.min(w-2,r.right+4), bottom = Math.min(h-2,r.bottom+4);
-    Object.assign(spot.style,{left:left+'px',top:top+'px',width:Math.max(0,right-left)+'px',height:Math.max(0,bottom-top)+'px'});
-    const clamp = (n,min,max) => Math.max(min,Math.min(max,n));
-    let x = clamp(left,inset,w-c.width-inset);
-    let y = bottom+gap;
-    if (y+c.height > h-inset) {
-      if (top-c.height-gap >= inset) y = top-c.height-gap;
-      else if (right+gap+c.width <= w-inset || left-gap-c.width >= inset) {
-        x = right+gap+c.width <= w-inset ? right+gap : left-c.width-gap;
-        y = clamp(top,inset,h-c.height-inset);
-      } else y = top > h-bottom ? inset : h-c.height-inset;
-    }
-    Object.assign(card.style,{left:x+'px',top:clamp(y,inset,h-c.height-inset)+'px'});
+    drawSpot();
   }
-  function updatePosition() {
-    if (!frame && dialog.open) frame = requestAnimationFrame(layout);
+  function reframe() {
+    if (!frame && dialog.open) frame = requestAnimationFrame(reveal);
   }
   function show() {
     const [selector,title,copy] = steps[index];
@@ -77,10 +68,7 @@
     el('guide-count').textContent = (index+1)+' / '+steps.length;
     el('guide-title').textContent = title; el('guide-copy').textContent = copy;
     back.hidden = index === 0; next.textContent = index === steps.length-1 ? 'Explore demo' : 'Next';
-    const rect = observed.getBoundingClientRect();
-    if (rect.top < 8 || rect.bottom > innerHeight-8)
-      observed.scrollIntoView({block:'center',behavior:'instant'});
-    layout(); resize.observe(card); resize.observe(observed);
+    reveal(); resize.observe(card); resize.observe(observed);
     next.focus({preventScroll:true});
   }
   function open() {
@@ -100,8 +88,7 @@
     (previousFocus && previousFocus !== document.body ? previousFocus : opener).focus({preventScroll:true});
     window.scrollTo({top:origin,behavior:'instant'});
   });
-  window.addEventListener('resize',updatePosition);
-  window.addEventListener('scroll',updatePosition,{passive:true});
+  window.addEventListener('resize',reframe);
+  window.addEventListener('scroll',drawSpot,{passive:true});
   window.addEventListener('hashchange',()=>{if (dialog.open) dialog.close();});
-  open();
 })();

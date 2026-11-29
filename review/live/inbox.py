@@ -4,16 +4,16 @@ from copy import deepcopy
 from carrier import MockServices
 from choices import read_choice
 from email_reply import current_reply
-from intent import PARCEL_STILL_HERE, read_intent
+from intent import PARCEL_STILL_HERE, VISIT_QUESTIONS, read_intent
 from messages import offer_message, plain_spanish, window_label
 from pickup import Case, handle
-from reader import Reader
+from reader import Reader, has_conflicting_report
 from visit import BeforeVisit
 
 
 class LiveInbox:
     def __init__(self, reader, setup="offered", compare=False):
-        record = {"offered": "P101", "first": "P101", "dispute": "P103"}[setup]
+        record = {"offered": "P101", "first": "P101", "dispute": "P103", "silent": "P102"}[setup]
         self.reader = reader
         self.case = Case(record)
         self.tools = MockServices()
@@ -37,7 +37,8 @@ class LiveInbox:
         def classify(text):
             nonlocal method, used_model
             explicit = read_intent(text)
-            if explicit != "unknown":
+            possible_conflict = explicit in VISIT_QUESTIONS and has_conflicting_report(text, suggested, self.reader)
+            if explicit != "unknown" and not possible_conflict:
                 method = "The message matched an existing pickup rule."
                 return explicit
             method = "The workflow used the model’s reading."
@@ -58,7 +59,7 @@ class LiveInbox:
         result = handle(self.case, self.tools, email.strip(), classify=classify, message_id=str(self.turn))
         calls = self.tools.calls[start:]
         task = self.tools.queue.get(self.case.case_id)
-        if not used_model and (choice.slot or choice.answer):
+        if not used_model and choice.discusses_offer:
             method = "The workflow matched the reply to the current offer."
         comparison = None
         if used_model or self.compare:
@@ -67,7 +68,7 @@ class LiveInbox:
             comparison = {"state": shadow_case.state.value, "message": otherwise["message"]}
         conversation = self.conversation(result["message"])
         return {"comparison": comparison, "impact": self.impact(), "reading": suggested, "method": method, "used_model": used_model, "state": self.case.state.value,
-                "selected": choice.slot, "answer": choice.answer, "had_offer": previous_offer,
+                "selected": choice.slot, "answer": result.get("answer", choice.answer), "had_offer": previous_offer,
                 "previous_booking": previous_booking, **conversation,
                 "message": result["message"], "calls": calls, "review": task["next_step"] if task else None,
                 "reason": task["reason"] if task else None, "window": self.case.accepted_window,
@@ -102,7 +103,7 @@ def new_case(setup):
     if setup == "before":
         inbox = BeforeVisit(model)
         return json.dumps(inbox.open())
-    custom = {"ticket-missed": "first", "ticket-disputed": "dispute"}
+    custom = {"ticket-missed": "first", "ticket-disputed": "dispute", "ticket-silent": "silent"}
     inbox = LiveInbox(model, custom.get(setup, setup), compare=setup in custom)
     return json.dumps({**inbox.conversation(inbox.opening), "message": inbox.opening,
                        "calls": inbox.tools.calls, "impact": inbox.impact()})
