@@ -18,7 +18,7 @@ const liveInbox = (() => {
   };
   let worker, timeout, setup, pending, ready = false, busy = false, session = 0;
   const seen = new Map();
-  let earlierReading = '';
+  let recognisedMiss = false;
   const questions = {
     earliest:'The shopper asked which window starts first.', first_end:'The shopper asked which window finishes first.',
     alternatives:'The shopper ruled out an offered time.', times:'The shopper is checking the available times.',
@@ -43,6 +43,8 @@ const liveInbox = (() => {
   function sync() {
     get('send').disabled = busy || !ready || !input.value.trim();
     for (const button of [...activeWindows, ...get('choices').children]) button.disabled = busy || !ready;
+    const draft = get('choices').querySelector('[data-draft]');
+    if (draft) draft.hidden = !!input.value.trim();
   }
   function carrierEvent(call) {
     const r = call.result;
@@ -50,9 +52,11 @@ const liveInbox = (() => {
       case 'carrier.lookup':
         return ['Checked the original visit', r === 'missed' ? 'Carrier confirmed a missed pickup.'
           : 'Carrier status: ' + String(r).replaceAll('_',' ')];
-      case 'carrier.available_slots':
-        return ['Requested replacement times', typeof r === 'object' && r
-          ? Object.values(r).join(' / ') || 'No times available.' : String(r)];
+      case 'carrier.available_slots': {
+        if (!r || typeof r !== 'object') return ['Requested replacement times',String(r)];
+        const count = Object.keys(r).length;
+        return ['Requested replacement times',count === 1 ? 'One window available.' : count + ' windows available.'];
+      }
       case 'carrier.book_once':
         return ['Requested one pickup', String(r).startsWith('BK-') ? 'Booking confirmed · ' + r : String(r)];
       case 'carrier.get_stop':
@@ -72,43 +76,42 @@ const liveInbox = (() => {
     get('carrier').scrollTop = get('carrier').scrollHeight;
   }
   function explain(d) {
-    if (d.before) return [d.used_model ? 'AI interpretation' : 'Booking check',d.meaning,d.action];
-    const method = d.used_model ? 'AI interpretation' : d.selected ? 'Shopper’s choice' : 'Booking check';
-    let meaning = d.used_model ? readings[d.reading] || d.reading.replaceAll('_',' ') : questions[d.answer] || d.method;
-    if (!d.used_model && d.selected && d.window) meaning = 'The shopper chose ' + d.window + '.';
-    else if (!d.used_model && d.reason === 'Shopper reports address change') meaning = 'The shopper says the pickup address has changed.';
-    else if (!d.used_model && d.reason === 'Shopper reports collection') meaning = 'The shopper says the parcel has already been collected.';
-    else if (!d.used_model && d.state === 'OFFERED' && d.had_offer && !d.answer) meaning = 'The reply does not identify a window to book.';
+    if (d.before) {
+      if (d.used_model) return 'AI picked up a possible address change. Support will verify the new stop before the agent changes the booking.';
+      if (d.state === 'DONE') return d.action;
+      if (d.state === 'ASK_UNIT' && d.calls.some(c=>c.tool === 'carrier.get_stop'))
+        return 'The carrier record is missing a flat number. The agent asks for it before dispatch.';
+      return d.meaning + ' ' + d.action;
+    }
     const terms = d.calls.find(c=>c.tool === 'merchant.check_rebooking_permission')?.result;
-    const payer = terms?.payer === 'merchant' ? 'The store' : terms?.payer === 'carrier' ? 'The carrier' : '';
-    let action = d.review || d.body;
-    if (d.reason === 'Shopper reports address change') action = 'Stop booking. Ask Support to verify the address.';
-    else if (d.reason === 'Shopper marked unavailable') action = 'Give Support both accounts before arranging another visit.';
-    else if (d.reason === 'Shopper reports collection') action = 'Check the collection scan before sending another driver.';
-    else if (d.state === 'OFFERED' && d.answer === 'alternatives') action = 'Show the remaining options and wait for a new choice.';
-    else if (d.state === 'OFFERED' && ['first_end','earliest','times'].includes(d.answer)) action = 'Answer from the carrier’s windows. Wait for a choice.';
-    else if (d.state === 'OFFERED') action = d.had_offer ? 'Keep the times open until the shopper chooses.'
-      : 'Offer the free windows approved by the store.';
-    else if (d.state === 'RESOLVED') action = d.previous_booking ? 'Keep the existing booking.' : (terms?.approved && payer ? payer + ' covers this window. ' : '') + 'The carrier confirmed the booking.';
-    else if (d.state === 'NEEDS_CLARIFICATION') action = 'Ask a follow-up before changing the booking.';
-    return [method,meaning,action];
-  }
-  function showContribution(d) {
-    let proof = '';
-    if (d.used_model) {
-      earlierReading = d.reading === 'pickup' ? 'Earlier, AI recognised a missed collection.'
-        : 'Earlier AI reading · ' + (readings[d.reading] || d.meaning || '');
-      if (d.comparison?.state === 'NEEDS_CLARIFICATION' && d.state === 'OFFERED')
-        proof = 'Rules alone would ask what happened.';
-      else if (d.comparison?.state === 'OFFERED' && d.state === 'HUMAN_REVIEW')
-        proof = 'Rules alone would still offer pickup times.';
-      else if (d.comparison?.state === d.state && d.comparison.message === d.message)
-        proof = 'The rules alone gave the same reply.';
-    } else proof = earlierReading;
-    get('proof').textContent = proof; get('proof').hidden = !proof;
+    const paid = terms?.approved && terms.shopper_fee_cents === 0;
+    if (d.reason === 'Shopper reports address change') return d.used_model
+      ? 'AI picked up the hint about an old address. The agent paused the offer so Support can verify where to send the driver.'
+      : 'The shopper reported a different address. The agent paused booking until Support verifies it.';
+    if (d.reason === 'Shopper marked unavailable') return 'The driver marked the shopper unavailable. Support will compare both accounts before another visit.';
+    if (d.reason === 'Shopper reports collection') return 'The parcel may already be with the driver. The agent asked Support to check the collection scan.';
+    if (d.state === 'OFFERED' && !d.had_offer) {
+      if (d.used_model && d.reading === 'pickup') recognisedMiss = true;
+      const start = d.used_model && d.reading === 'pickup' ? 'AI recognised a missed collection in the shopper’s message. ' : '';
+      return start + 'The carrier confirmed the miss, so the agent offered ' + (paid ? 'free pickup times.' : 'available pickup times.');
+    }
+    if (d.state === 'RESOLVED') {
+      if (d.previous_booking) return 'The agent checked the existing booking. The original reference still applies.';
+      if (recognisedMiss) return 'AI flagged the missed visit. The shopper chose ' + (paid ? 'a free window' : 'a window') + ' and the carrier confirmed it.';
+      return 'The shopper chose ' + (paid ? 'a free window' : 'a window') + '. The carrier confirmed it and the agent sent the reference.';
+    }
+    if (d.state === 'OFFERED') {
+      if (d.answer === 'alternatives') return 'The agent removed the time the shopper ruled out and is waiting for a new choice.';
+      if (questions[d.answer]) return questions[d.answer] + ' The offer is still open.';
+      return 'The shopper hasn’t chosen a window yet. The agent keeps the offer open.';
+    }
+    if (d.state === 'NEEDS_CLARIFICATION') return 'The request is unclear. The agent asks a follow-up before changing the booking.';
+    const action = d.review || d.body;
+    return d.used_model && readings[d.reading] ? 'AI reading · ' + readings[d.reading] + ' ' + action : action;
   }
   function details(d) {
     const trace = get('trace'); trace.replaceChildren(); get('details').open = false;
+    if (d.used_model) trace.append(make('h4','AI interpretation'),make('p',readings[d.reading] || d.meaning));
     if (d.comparison) {
       trace.append(make('h4','Same reply without AI'),make('p',d.comparison.message));
     }
@@ -129,7 +132,15 @@ const liveInbox = (() => {
       }
       row.querySelector('.bubble').append(list);
     }
-    const suggestions = d.suggestions || (options.length ? [['The address is wrong','That entry phone belongs to the flat where I used to live.']] : []);
+    if (!d.before && options.length) {
+      const draft = make('button','Try an indirect reply'); draft.type = 'button'; draft.dataset.draft = '';
+      draft.onclick = () => {
+        input.value = 'The buzzer in that booking would ring my old neighbour now.';
+        input.focus(); sync();
+      };
+      get('choices').append(draft);
+    }
+    const suggestions = d.suggestions || [];
     for (const [label,text] of suggestions) {
       const button = make('button',label); button.type = 'button'; button.onclick = () => send(text); get('choices').append(button);
     }
@@ -143,11 +154,20 @@ const liveInbox = (() => {
     dots.append(make('i'),make('i'),make('i')); line.append(dots); pending.append(line);
     thread.append(pending); thread.scrollTop = thread.scrollHeight;
   }
-  const pause = ms => new Promise(resolve => setTimeout(resolve,matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms));
+  async function waitForGuide() {
+    const guide = document.getElementById('guide');
+    if (guide.open) await new Promise(resolve=>guide.addEventListener('close',resolve,{once:true}));
+  }
+  async function pause(ms) {
+    await new Promise(resolve => setTimeout(resolve,matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms));
+    await waitForGuide();
+  }
   async function present(d, turn) {
-    const [method,meaning,action] = explain(d);
-    get('method').textContent = method; get('meaning').textContent = meaning; showContribution(d);
-    get('action').textContent = d.calls.some(c=>c.tool.startsWith('carrier.')) ? 'Checking with the carrier…' : 'Preparing the reply…';
+    await waitForGuide();
+    if (turn !== session) return;
+    const action = explain(d);
+    get('action').textContent = d.used_model && readings[d.reading]
+      ? 'AI reading · ' + readings[d.reading] : d.calls.some(c=>c.tool.startsWith('carrier.')) ? 'Checking with the carrier…' : 'Preparing the reply…';
     progress('Pickup agent is typing');
     await pause(850);
     if (turn !== session) return;
@@ -182,17 +202,15 @@ const liveInbox = (() => {
     activeWindows.forEach(b=>{b.disabled = true;}); activeWindows = [];
     get('choices').replaceChildren(); get('details').hidden = true;
     message('Shopper',email); progress('Reading your reply');
-    get('proof').hidden = true; get('method').textContent = 'Reading the reply'; get('meaning').textContent = '';
     get('action').textContent = 'Checking this return…';
     input.value = ''; request('email',email);
   }
   function start(next) {
-    setup = next; earlierReading = ''; get('proof').hidden = true; session++; ready = busy = false; seen.clear(); form.hidden = false;
+    setup = next; recognisedMiss = false; session++; ready = busy = false; seen.clear(); form.hidden = false;
     clearTimeout(timeout); activeWindows = []; thread.replaceChildren();
     get('carrier').replaceChildren(); get('empty').hidden = false; get('choices').replaceChildren();
     get('details').hidden = true; get('failure').hidden = true; input.value = '';
     get('title').textContent = {first:'The driver never arrived',before:'The driver needs a flat number',dispute:'Two accounts of the same visit',offered:'The carrier reported a missed visit'}[next];
-    get('method').textContent = 'Opening the case'; get('meaning').textContent = '';
     get('action').textContent = next === 'before' ? 'Read the booked stop before dispatch.' : 'Read the pickup record.';
     const firstEmail = next === 'first' || next === 'dispute';
     if (firstEmail) message('Shopper',opening);

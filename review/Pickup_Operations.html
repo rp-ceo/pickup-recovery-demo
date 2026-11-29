@@ -39,7 +39,7 @@ a{color:inherit}
 .sprites,.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .icon{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:middle}
 .shell{width:min(1030px,100%);margin:auto;padding:22px 34px 16px}
-.mast,.brand,.intro,.view-switch,.case-head,.lane-head,.work,.controls,.playback,footer,footer div,.dialog-head{display:flex;align-items:center}
+.mast,.brand,.intro,.view-switch,.case-head,.lane-head,.controls,.playback,footer,footer div,.dialog-head{display:flex;align-items:center}
 .mast,.intro,.case-head,.controls,footer,.dialog-head{justify-content:space-between;gap:14px}
 .mast{border-bottom:1px solid #35475b;padding-bottom:15px}
 .brand{gap:9px;text-decoration:none;font-size:16px;font-weight:600;letter-spacing:-.025em}
@@ -79,19 +79,6 @@ ol{list-style:none;padding:0}.thread li+li{margin-top:12px}
 #carrier-lane .out .bubble{background:#164f52;border-color:#164f52}
 .windows{margin-top:7px;display:grid;gap:4px;color:#254767}
 .windows span{background:#f0f7ff;border-radius:5px;padding:4px 7px;font-size:12px}
-.work{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;background:#13283e;color:#f5f9fe;border-bottom:1px solid #cbd9e4}
-.work:has(#ai-reading[hidden]){grid-template-columns:1fr}
-#ai-reading,.agent-action{min-width:0;padding:13px 19px}
-#ai-reading{background:#e8f4ff;color:#0c2f51;border-right:1px solid #afcce4}
-.reading-head,.action-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.work h3{font-size:14px;line-height:1.2}
-.recorded{font-size:11px;color:#355b7a}
-#reading-source{color:#45647f;font-size:13px;line-height:1.3;margin-top:6px}
-#reading-result,#work-text{font-size:16px;line-height:1.35;letter-spacing:-.015em;font-weight:550;margin-top:5px}
-#comparison{margin-top:7px;font-size:12px;line-height:1.35;color:#365571}
-#comparison strong{color:#173b5a;margin-right:3px}
-#compare-replies{font-size:inherit;color:#124f81;text-decoration:underline;text-underline-offset:2px;padding:1px 0}
-.agent-action .indicator{color:#b1dfff}
 #inspect{font-size:12px;text-decoration:underline;text-underline-offset:3px;color:#b5ddff;padding:0}
 #fork{background:#fff;padding:11px 21px;border-bottom:1px solid #d8e1e9}
 #prompt{font-size:12px;font-weight:650;color:#30465b}
@@ -120,14 +107,12 @@ dialog::backdrop{background:#061527ba;backdrop-filter:blur(3px)}
 #inspection-body pre{font:12px/1.5 Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;background:#f0f5f9;border-radius:8px}
 @media(prefers-reduced-motion:no-preference){.arrive{animation:arrive .52s cubic-bezier(.19,.78,.22,1)}@keyframes arrive{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}.dots i{animation:pulse 1s ease-in-out infinite alternate}.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}@keyframes pulse{from{opacity:.35;transform:translateY(1px)}to{opacity:1;transform:translateY(-2px)}}}
 @media(max-width:690px){.shell{padding:12px 12px 8px}.mast{padding-bottom:10px}.intro{align-items:flex-start;flex-direction:column;gap:11px;margin:15px 1px 12px}.intro p{font-size:13px;margin-top:5px}.view-switch a{padding:5px 12px}.case-head{padding:11px 14px}.lane-head{padding:9px 12px;gap:7px}.thread{padding:9px 10px;height:174px}.bubble{font-size:13.5px}.work{padding:10px 13px;gap:8px}#work-text{font-size:14px}.controls{padding:9px 12px}.desk{border-radius:15px}.sim{font-size:10px}.playback button{height:34px}.work-icon,.badge{width:28px;height:28px}footer{align-items:flex-start}footer div{gap:6px 12px;justify-content:flex-end}}
-@media(max-width:480px){.shell{padding:9px}.lanes{grid-template-columns:1fr}.lane+.lane{border-left:0;border-top:1px solid #cdd9e1}.lane-head{padding:6px 11px;gap:7px}.lane-head div{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}.lane-head h3{font-size:14px}.lane-head p{font-size:10px}.badge{height:23px;width:23px;border-radius:6px}.badge .icon{width:14px}.thread{height:105px}.thread:has(.empty):not(:has(li,.indicator)){height:44px;padding-block:5px}.empty{padding:5px 2px}.work{min-height:72px}.bubble{max-width:94%}.intro h1{font-size:clamp(31px,8.8vw,42px)}footer{font-size:10.5px}#browse{padding:6px 10px}.meter{min-width:70px}.track{width:78px}#fork{padding:8px 12px}}
+@media(max-width:480px){.shell{padding:9px}.lanes{grid-template-columns:1fr}.lane+.lane{border-left:0;border-top:1px solid #cdd9e1}.lane-head{padding:6px 11px;gap:7px}.lane-head div{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}.lane-head h3{font-size:14px}.lane-head p{font-size:10px}.badge{height:23px;width:23px;border-radius:6px}.badge .icon{width:14px}.thread{height:105px}.thread:has(.empty):not(:has(li,.indicator)){height:44px;padding-block:5px}.empty{padding:5px 2px}.bubble{max-width:94%}.intro h1{font-size:clamp(31px,8.8vw,42px)}footer{font-size:10.5px}#browse{padding:6px 10px}.meter{min-width:70px}.track{width:78px}#fork{padding:8px 12px}}
 .source-note{font-size:10px;color:#4b6377;padding:2px 1px;text-decoration:underline;text-underline-offset:2px}
 
-.work{padding:0;gap:0;min-height:0}
 #retry{padding:0 13px;color:#001b33;border-color:var(--brand);font-size:13px;font-weight:650;background:var(--brand)}
 .playback:has(#retry:not([hidden])) #play{background:white;border-color:#c5d3de;font-weight:500}
-@media(max-width:690px){#ai-reading,.agent-action{padding:10px 12px}#reading-result,#work-text{font-size:14px}}
-@media(max-width:480px){.work{grid-template-columns:1fr}#ai-reading{border-right:0}#ai-reading,.agent-action{padding:8px 11px}.controls:has(#retry:not([hidden])){flex-wrap:wrap}.controls:has(#retry:not([hidden])) .playback{flex-wrap:wrap}#retry{padding:0 9px}.reading-head h3,.action-head h3{font-size:13px}}
+@media(max-width:480px){.controls:has(#retry:not([hidden])){flex-wrap:wrap}.controls:has(#retry:not([hidden])) .playback{flex-wrap:wrap}#retry{padding:0 9px}}
 #inspection-body details{border-bottom:1px solid #d6e0e7;padding:6px 0}
 #inspection-body summary{cursor:pointer;color:#214767;font-size:14px}
 #inspection-body details p{margin-top:6px}
@@ -167,19 +152,36 @@ footer>span{flex:none}
 #live-carrier strong{display:block;font-size:14px;color:#184649;font-weight:620}
 #live-carrier p,#live-empty{font-size:13px;line-height:1.45;color:#465c69;overflow-wrap:anywhere}
 #live-empty{padding:0 19px}
-.decision-strip{display:grid;grid-template-columns:1fr 1fr;background:#13283e;color:white}
-.decision-strip>div{padding:12px 18px}
-.decision-strip>div:first-child{background:#e3f2ff;color:#143a59}
-.decision-strip h3{font-size:12px;color:#aedfff}
-.decision-strip>div:first-child h3{color:#22567c}
-.decision-strip p{font-size:15px;line-height:1.35;margin-top:3px}
-#live-proof{color:#315874;font-size:12px;line-height:1.35;margin-top:4px}
+.decision-strip{border-top:1px solid #c7dbe9;background:#e8f3fc;color:#102f4b;padding:12px 18px}
+.decision-strip h3{font-size:12px;color:#28577e}
+.decision-strip p{font-size:15px;line-height:1.4;margin-top:3px}
+.decision-head,.mast-tools,.scenario-nav,.guide-controls,.guide-top{display:flex;align-items:center;gap:10px}
+.decision-head{justify-content:space-between}
+#desk-lane #inspect{color:#245880}
+.mast-tools{gap:13px}
+#guide-open{font-size:13px;color:#d1e0ed;text-underline-offset:3px}
+#guide-open:hover,#guide-skip:hover,#guide-back:hover{text-decoration:underline}
+.scenario-nav{flex-wrap:wrap;margin-bottom:14px;gap:10px 16px}
+.scenario-nav .case-switch{margin:0}
+#risk-picker{display:flex;align-items:center;gap:7px;color:#cbd9e4;font-size:13px}
+#risk{max-width:100%;border-radius:7px;background:#192b42;color:white;border:1px solid #57708a;font:inherit;padding:6px}
+#guide{position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;background:transparent;box-shadow:none;border:0;border-radius:0;overflow:hidden}
+#guide::backdrop{background:transparent;backdrop-filter:none}
+#guide-spot{position:absolute;pointer-events:none;border-radius:10px;outline:2px solid #68c9ff;box-shadow:0 0 0 200vmax rgba(0,12,25,.76)}
+#guide-card{position:absolute;width:min(355px,calc(100% - 20px));max-height:calc(100% - 18px);overflow:auto;background:white;border:1px solid #cad9e6;border-radius:15px;padding:16px 18px;color:#102438;box-shadow:0 12px 42px #05152550}
+.guide-top,.guide-controls{justify-content:space-between}
+.guide-top{color:#496279;font-size:12px}
+#guide-title{font:650 21px/1.15 var(--body);letter-spacing:-.035em;margin:9px 0 6px}
+#guide-copy{font-size:14px;line-height:1.45}
+.guide-controls{margin-top:12px}
+#guide-back,#guide-skip{padding:3px 1px;font-size:12px;color:#365671}
+#guide-next{margin-left:auto;background:#123450;color:white;border-radius:8px;padding:7px 14px;font-size:13px;font-weight:600}
 #live-details{margin:0;padding:7px 18px;color:#365570;font-size:12px}
 #live-details summary{cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 #live-trace{margin:7px 0;font-size:13px}
 #live-trace h4{margin:7px 0 3px}
 #live-trace pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:200px;overflow:auto;background:#f1f5f9;padding:10px}
-@media(max-width:690px){.inbox-grid{grid-template-columns:1fr}.conversation{border-right:0}.dispatch{padding:0 0 6px;border-top:1px solid var(--line)}.conversation-head{padding:8px 12px 5px}#live-thread{height:clamp(215px,33vh,300px);padding:6px 12px 10px}#live-form{padding:8px 12px}#live-carrier{max-height:140px;padding:3px 13px}#live-carrier li{padding-bottom:7px}.decision-strip>div{padding:9px 12px}.decision-strip p{font-size:13px}.case-switch{margin-bottom:9px}.case-switch a{padding:6px 10px}.intro{margin:13px 0}.intro p{font-size:13px}.dispatch h3{font-size:14px}}
+@media(max-width:690px){.inbox-grid{grid-template-columns:1fr}.conversation{border-right:0}.dispatch{padding:0 0 6px;border-top:1px solid var(--line)}.conversation-head{padding:8px 12px 5px}#live-thread{height:clamp(215px,33vh,300px);padding:6px 12px 10px}#live-form{padding:8px 12px}#live-carrier{max-height:140px;padding:3px 13px}#live-carrier li{padding-bottom:7px}.decision-strip{padding:9px 12px}.decision-strip p{font-size:13px}.case-switch{margin-bottom:9px}.case-switch a{padding:6px 10px}.intro{margin:13px 0}.intro p{font-size:13px}.dispatch h3{font-size:14px}}
 @media(max-width:690px){#live-thread:not(:has(> :nth-child(3))){height:auto;min-height:175px;max-height:355px}}
 
 @media(max-width:690px){
@@ -190,6 +192,8 @@ footer>span{flex:none}
   #live-desk .dispatch{order:3}
   #live-details{order:4}
 }
+
+@media(max-width:480px){.mast{gap:8px}.mast-tools{gap:8px;flex-shrink:0}.mast-tools button{white-space:nowrap}.brand{font-size:14px;gap:5px}.mast-tools #guide-open{padding:4px 0;font-size:12px}}
 </style>
 </head>
 <body>
@@ -216,31 +220,33 @@ footer>span{flex:none}
 <div class="shell">
   <header class="mast">
     <a class="brand" href="#recovery"><span class="brand-mark"><svg class="icon"><use href="#i-return"/></svg></span>Pickup operations</a>
-    <button id="browse" type="button" aria-haspopup="dialog"><svg class="icon"><use href="#i-grid"/></svg>Other cases</button>
+    <div class="mast-tools"><button id="guide-open" type="button" aria-haspopup="dialog">Quick guide</button>
+    <button id="browse" type="button" aria-haspopup="dialog"><svg class="icon"><use href="#i-grid"/></svg>Other cases</button></div>
   </header>
   <main>
     <div class="intro">
-      <div><h1>Missed return <em>pickups</em></h1><p>Reply as the shopper. Follow the agent’s checks with the carrier.</p></div>
+      <div><h1>Missed return <em>pickups</em></h1></div>
 
     </div>
-    <nav class="case-switch" aria-label="Pickup scenarios">
+    <div class="scenario-nav"><nav class="case-switch" aria-label="Pickup scenarios">
       <a id="mode-after" href="#recovery">After a missed pickup</a>
       <a id="mode-before" href="#before-visit">Before the visit</a>
     </nav>
+    <label id="risk-picker" hidden>Pickup risk <select id="risk">
+      <option value="before-visit">Missing flat number</option>
+      <option value="before-visit/time">Nobody will be home</option>
+      <option value="before-visit/parcel">Parcel or label isn’t ready</option>
+    </select></label></div>
     <section hidden class="desk" id="story-desk" aria-labelledby="case-title">
-      <header class="case-head"><div><p class="eyebrow" id="case-group"></p><h2 id="case-title"></h2></div><span class="sim">Simulated case</span></header>
-      <section id="desk-lane" class="work" aria-label="Pickup agent’s desk">
-        <div id="ai-reading" hidden>
-          <div class="reading-head"><h3>AI reading</h3><span class="recorded">Recorded model output</span></div>
-          <p id="reading-source"></p><p id="reading-result"></p>
-          <p id="comparison" hidden><strong>Without AI</strong> <span id="rules-result"></span> <button id="compare-replies" type="button" aria-haspopup="dialog">Compare replies ↗</button></p>
-        </div>
-        <div class="agent-action"><div class="action-head"><h3 id="work-label">Pickup agent</h3><button id="inspect" aria-haspopup="dialog" type="button">Inspect <span aria-hidden="true">↗</span></button></div><p id="work-text"></p><div id="desk-pending" hidden></div></div>
-      </section>
+      <header class="case-head"><div><p class="eyebrow" id="case-group"></p><h2 id="case-title"></h2></div><span class="sim">Guided replay</span></header>
       <div class="lanes">
         <section class="lane" id="shopper-lane" aria-labelledby="shopper-title"><div class="lane-head"><span class="badge"><svg class="icon"><use href="#i-mail"/></svg></span><div><h3 id="shopper-title">Shopper conversation</h3><p>Email &amp; booking link</p></div></div><div class="thread" id="shopper-thread" tabindex="0" aria-label="Shopper email history"><ol id="shopper-feed"></ol><p class="empty">No shopper email yet.</p><div id="shopper-pending" hidden></div></div></section>
         <section class="lane" id="carrier-lane" aria-labelledby="carrier-title"><div class="lane-head"><span class="badge"><svg class="icon"><use href="#i-truck"/></svg></span><div><h3 id="carrier-title">Carrier channel</h3><p>Dispatch, requests and carrier records</p></div></div><div class="thread" id="carrier-thread" tabindex="0" aria-label="Carrier activity history"><ol id="carrier-feed"></ol><p class="empty">No carrier update yet.</p><div id="carrier-pending" hidden></div></div></section>
       </div>
+      <section id="desk-lane" class="decision-strip" aria-label="Agent decision">
+        <div class="decision-head"><h3 id="work-label">Agent decision</h3><button id="inspect" aria-haspopup="dialog" type="button">Details ↗</button></div>
+        <p id="work-text"></p><div id="desk-pending" hidden></div>
+      </section>
       <div id="fork" hidden><p id="prompt"></p><div id="choices"></div></div>
       <div class="controls">
         <div class="meter"><span id="progress-label"></span><div class="track"><span id="progress"></span></div></div>
@@ -267,8 +273,7 @@ footer>span{flex:none}
         </section>
       </div>
       <section class="decision-strip" aria-label="Agent decision" aria-live="polite">
-        <div><h3 id="live-method">Reading the message</h3><p id="live-meaning"></p><p id="live-proof" hidden></p></div>
-        <div><h3>Agent action</h3><p id="live-action"></p></div>
+        <h3>Agent decision</h3><p id="live-action"></p>
       </section>
       <details id="live-details"><summary>Inspect this decision</summary><div id="live-trace"></div></details>
     </section>
@@ -276,6 +281,14 @@ footer>span{flex:none}
   </main>
   <footer><span>Roman Petrov</span><div><button id="history">Case history</button><a id="return-live" href="#recovery" hidden>Back to live case</a><a href="https://github.com/rp-ceo/pickup-recovery-demo">Source ↗</a><button id="about">About the replay</button></div></footer>
 </div>
+<dialog id="guide" aria-labelledby="guide-title" aria-describedby="guide-copy">
+  <div id="guide-spot" aria-hidden="true"></div>
+  <section id="guide-card">
+    <div class="guide-top"><span id="guide-count"></span><button type="button" id="guide-skip">Skip guide</button></div>
+    <div aria-live="polite" aria-atomic="true"><h2 id="guide-title"></h2><p id="guide-copy"></p></div>
+    <div class="guide-controls"><button type="button" id="guide-back">Back</button><button type="button" id="guide-next" autofocus>Next</button></div>
+  </section>
+</dialog>
 <dialog id="library" aria-labelledby="library-title"><div class="dialog-head"><h2 id="library-title">Choose a story</h2><button type="button" class="close" aria-label="Close stories">×</button></div><div id="library-list"></div></dialog>
 <dialog id="inspection" aria-labelledby="inspection-title"><div class="dialog-head"><h2 id="inspection-title"></h2><button type="button" class="close" aria-label="Close details">×</button></div><div id="inspection-body"></div></dialog>
 <noscript>Enable JavaScript to play the case. The Python simulator is also available in the source repository.</noscript>
@@ -300,7 +313,7 @@ footer>span{flex:none}
   };
   let worker, timeout, setup, pending, ready = false, busy = false, session = 0;
   const seen = new Map();
-  let earlierReading = '';
+  let recognisedMiss = false;
   const questions = {
     earliest:'The shopper asked which window starts first.', first_end:'The shopper asked which window finishes first.',
     alternatives:'The shopper ruled out an offered time.', times:'The shopper is checking the available times.',
@@ -325,6 +338,8 @@ footer>span{flex:none}
   function sync() {
     get('send').disabled = busy || !ready || !input.value.trim();
     for (const button of [...activeWindows, ...get('choices').children]) button.disabled = busy || !ready;
+    const draft = get('choices').querySelector('[data-draft]');
+    if (draft) draft.hidden = !!input.value.trim();
   }
   function carrierEvent(call) {
     const r = call.result;
@@ -332,9 +347,11 @@ footer>span{flex:none}
       case 'carrier.lookup':
         return ['Checked the original visit', r === 'missed' ? 'Carrier confirmed a missed pickup.'
           : 'Carrier status: ' + String(r).replaceAll('_',' ')];
-      case 'carrier.available_slots':
-        return ['Requested replacement times', typeof r === 'object' && r
-          ? Object.values(r).join(' / ') || 'No times available.' : String(r)];
+      case 'carrier.available_slots': {
+        if (!r || typeof r !== 'object') return ['Requested replacement times',String(r)];
+        const count = Object.keys(r).length;
+        return ['Requested replacement times',count === 1 ? 'One window available.' : count + ' windows available.'];
+      }
       case 'carrier.book_once':
         return ['Requested one pickup', String(r).startsWith('BK-') ? 'Booking confirmed · ' + r : String(r)];
       case 'carrier.get_stop':
@@ -354,43 +371,42 @@ footer>span{flex:none}
     get('carrier').scrollTop = get('carrier').scrollHeight;
   }
   function explain(d) {
-    if (d.before) return [d.used_model ? 'AI interpretation' : 'Booking check',d.meaning,d.action];
-    const method = d.used_model ? 'AI interpretation' : d.selected ? 'Shopper’s choice' : 'Booking check';
-    let meaning = d.used_model ? readings[d.reading] || d.reading.replaceAll('_',' ') : questions[d.answer] || d.method;
-    if (!d.used_model && d.selected && d.window) meaning = 'The shopper chose ' + d.window + '.';
-    else if (!d.used_model && d.reason === 'Shopper reports address change') meaning = 'The shopper says the pickup address has changed.';
-    else if (!d.used_model && d.reason === 'Shopper reports collection') meaning = 'The shopper says the parcel has already been collected.';
-    else if (!d.used_model && d.state === 'OFFERED' && d.had_offer && !d.answer) meaning = 'The reply does not identify a window to book.';
+    if (d.before) {
+      if (d.used_model) return 'AI picked up a possible address change. Support will verify the new stop before the agent changes the booking.';
+      if (d.state === 'DONE') return d.action;
+      if (d.state === 'ASK_UNIT' && d.calls.some(c=>c.tool === 'carrier.get_stop'))
+        return 'The carrier record is missing a flat number. The agent asks for it before dispatch.';
+      return d.meaning + ' ' + d.action;
+    }
     const terms = d.calls.find(c=>c.tool === 'merchant.check_rebooking_permission')?.result;
-    const payer = terms?.payer === 'merchant' ? 'The store' : terms?.payer === 'carrier' ? 'The carrier' : '';
-    let action = d.review || d.body;
-    if (d.reason === 'Shopper reports address change') action = 'Stop booking. Ask Support to verify the address.';
-    else if (d.reason === 'Shopper marked unavailable') action = 'Give Support both accounts before arranging another visit.';
-    else if (d.reason === 'Shopper reports collection') action = 'Check the collection scan before sending another driver.';
-    else if (d.state === 'OFFERED' && d.answer === 'alternatives') action = 'Show the remaining options and wait for a new choice.';
-    else if (d.state === 'OFFERED' && ['first_end','earliest','times'].includes(d.answer)) action = 'Answer from the carrier’s windows. Wait for a choice.';
-    else if (d.state === 'OFFERED') action = d.had_offer ? 'Keep the times open until the shopper chooses.'
-      : 'Offer the free windows approved by the store.';
-    else if (d.state === 'RESOLVED') action = d.previous_booking ? 'Keep the existing booking.' : (terms?.approved && payer ? payer + ' covers this window. ' : '') + 'The carrier confirmed the booking.';
-    else if (d.state === 'NEEDS_CLARIFICATION') action = 'Ask a follow-up before changing the booking.';
-    return [method,meaning,action];
-  }
-  function showContribution(d) {
-    let proof = '';
-    if (d.used_model) {
-      earlierReading = d.reading === 'pickup' ? 'Earlier, AI recognised a missed collection.'
-        : 'Earlier AI reading · ' + (readings[d.reading] || d.meaning || '');
-      if (d.comparison?.state === 'NEEDS_CLARIFICATION' && d.state === 'OFFERED')
-        proof = 'Rules alone would ask what happened.';
-      else if (d.comparison?.state === 'OFFERED' && d.state === 'HUMAN_REVIEW')
-        proof = 'Rules alone would still offer pickup times.';
-      else if (d.comparison?.state === d.state && d.comparison.message === d.message)
-        proof = 'The rules alone gave the same reply.';
-    } else proof = earlierReading;
-    get('proof').textContent = proof; get('proof').hidden = !proof;
+    const paid = terms?.approved && terms.shopper_fee_cents === 0;
+    if (d.reason === 'Shopper reports address change') return d.used_model
+      ? 'AI picked up the hint about an old address. The agent paused the offer so Support can verify where to send the driver.'
+      : 'The shopper reported a different address. The agent paused booking until Support verifies it.';
+    if (d.reason === 'Shopper marked unavailable') return 'The driver marked the shopper unavailable. Support will compare both accounts before another visit.';
+    if (d.reason === 'Shopper reports collection') return 'The parcel may already be with the driver. The agent asked Support to check the collection scan.';
+    if (d.state === 'OFFERED' && !d.had_offer) {
+      if (d.used_model && d.reading === 'pickup') recognisedMiss = true;
+      const start = d.used_model && d.reading === 'pickup' ? 'AI recognised a missed collection in the shopper’s message. ' : '';
+      return start + 'The carrier confirmed the miss, so the agent offered ' + (paid ? 'free pickup times.' : 'available pickup times.');
+    }
+    if (d.state === 'RESOLVED') {
+      if (d.previous_booking) return 'The agent checked the existing booking. The original reference still applies.';
+      if (recognisedMiss) return 'AI flagged the missed visit. The shopper chose ' + (paid ? 'a free window' : 'a window') + ' and the carrier confirmed it.';
+      return 'The shopper chose ' + (paid ? 'a free window' : 'a window') + '. The carrier confirmed it and the agent sent the reference.';
+    }
+    if (d.state === 'OFFERED') {
+      if (d.answer === 'alternatives') return 'The agent removed the time the shopper ruled out and is waiting for a new choice.';
+      if (questions[d.answer]) return questions[d.answer] + ' The offer is still open.';
+      return 'The shopper hasn’t chosen a window yet. The agent keeps the offer open.';
+    }
+    if (d.state === 'NEEDS_CLARIFICATION') return 'The request is unclear. The agent asks a follow-up before changing the booking.';
+    const action = d.review || d.body;
+    return d.used_model && readings[d.reading] ? 'AI reading · ' + readings[d.reading] + ' ' + action : action;
   }
   function details(d) {
     const trace = get('trace'); trace.replaceChildren(); get('details').open = false;
+    if (d.used_model) trace.append(make('h4','AI interpretation'),make('p',readings[d.reading] || d.meaning));
     if (d.comparison) {
       trace.append(make('h4','Same reply without AI'),make('p',d.comparison.message));
     }
@@ -411,7 +427,15 @@ footer>span{flex:none}
       }
       row.querySelector('.bubble').append(list);
     }
-    const suggestions = d.suggestions || (options.length ? [['The address is wrong','That entry phone belongs to the flat where I used to live.']] : []);
+    if (!d.before && options.length) {
+      const draft = make('button','Try an indirect reply'); draft.type = 'button'; draft.dataset.draft = '';
+      draft.onclick = () => {
+        input.value = 'The buzzer in that booking would ring my old neighbour now.';
+        input.focus(); sync();
+      };
+      get('choices').append(draft);
+    }
+    const suggestions = d.suggestions || [];
     for (const [label,text] of suggestions) {
       const button = make('button',label); button.type = 'button'; button.onclick = () => send(text); get('choices').append(button);
     }
@@ -425,11 +449,20 @@ footer>span{flex:none}
     dots.append(make('i'),make('i'),make('i')); line.append(dots); pending.append(line);
     thread.append(pending); thread.scrollTop = thread.scrollHeight;
   }
-  const pause = ms => new Promise(resolve => setTimeout(resolve,matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms));
+  async function waitForGuide() {
+    const guide = document.getElementById('guide');
+    if (guide.open) await new Promise(resolve=>guide.addEventListener('close',resolve,{once:true}));
+  }
+  async function pause(ms) {
+    await new Promise(resolve => setTimeout(resolve,matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms));
+    await waitForGuide();
+  }
   async function present(d, turn) {
-    const [method,meaning,action] = explain(d);
-    get('method').textContent = method; get('meaning').textContent = meaning; showContribution(d);
-    get('action').textContent = d.calls.some(c=>c.tool.startsWith('carrier.')) ? 'Checking with the carrier…' : 'Preparing the reply…';
+    await waitForGuide();
+    if (turn !== session) return;
+    const action = explain(d);
+    get('action').textContent = d.used_model && readings[d.reading]
+      ? 'AI reading · ' + readings[d.reading] : d.calls.some(c=>c.tool.startsWith('carrier.')) ? 'Checking with the carrier…' : 'Preparing the reply…';
     progress('Pickup agent is typing');
     await pause(850);
     if (turn !== session) return;
@@ -464,17 +497,15 @@ footer>span{flex:none}
     activeWindows.forEach(b=>{b.disabled = true;}); activeWindows = [];
     get('choices').replaceChildren(); get('details').hidden = true;
     message('Shopper',email); progress('Reading your reply');
-    get('proof').hidden = true; get('method').textContent = 'Reading the reply'; get('meaning').textContent = '';
     get('action').textContent = 'Checking this return…';
     input.value = ''; request('email',email);
   }
   function start(next) {
-    setup = next; earlierReading = ''; get('proof').hidden = true; session++; ready = busy = false; seen.clear(); form.hidden = false;
+    setup = next; recognisedMiss = false; session++; ready = busy = false; seen.clear(); form.hidden = false;
     clearTimeout(timeout); activeWindows = []; thread.replaceChildren();
     get('carrier').replaceChildren(); get('empty').hidden = false; get('choices').replaceChildren();
     get('details').hidden = true; get('failure').hidden = true; input.value = '';
     get('title').textContent = {first:'The driver never arrived',before:'The driver needs a flat number',dispute:'Two accounts of the same visit',offered:'The carrier reported a missed visit'}[next];
-    get('method').textContent = 'Opening the case'; get('meaning').textContent = '';
     get('action').textContent = next === 'before' ? 'Read the booked stop before dispatch.' : 'Read the pickup record.';
     const firstEmail = next === 'first' || next === 'dispute';
     if (firstEmail) message('Shopper',opening);
@@ -579,19 +610,11 @@ function scrollRoom(room) {
 function clearPending() {
   rooms.forEach(room => {const p = by(room+'-pending'); p.replaceChildren(); p.hidden = true;});
 }
-function showReading(ev, email) {
-  by('ai-reading').hidden = !email;
-  by('reading-source').textContent = email ? '“'+email+'”' : '';
-  by('reading-result').textContent = ev ? ev.reading : 'Waiting to interpret this email.';
-  by('comparison').hidden = !ev?.comparison;
-  by('rules-result').textContent = ev?.comparison || '';
-  by('compare-replies').onclick = ev?.comparison ? () => inspect(ev) : null;
-}
 function work(ev,animate) {
   inspectEvent = ev;
-  by('work-label').textContent = ev ? (titles[ev.actor] || ev.actor) : 'Pickup agent';
-  by('work-text').textContent = ev ? ev.text : 'Ready to check the case.';
-  by('inspect').hidden = !ev || (ev.actor === 'Model' && !!ev.comparison) || (!ev.evidence && !ev.detail && !ev.without);
+  by('work-label').textContent = ev?.actor === 'Model' ? 'Agent decision · Recorded AI reading' : 'Agent decision';
+  by('work-text').textContent = ev?.actor === 'Model' ? ev.reading || ev.text : ev?.text || 'Play to follow the agent’s checks.';
+  by('inspect').hidden = !ev || (!ev.evidence && !ev.detail && !ev.without);
   if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     by('work-text').animate([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:440});
   }
@@ -600,7 +623,6 @@ function display(ev,animate,next) {
   if (ev.room === 'desk') {
     work(ev,animate);
     if (ev.actor === 'Model') {
-      showReading(ev,ev.evidence.email);
       const entry = by('shopper-feed').lastElementChild;
       if (entry && !entry.querySelector('button')) {
         const btn = node('button','source-note','See AI reading ↗');
@@ -612,7 +634,6 @@ function display(ev,animate,next) {
   else {
     threadEntry(ev,animate);
     if (next?.actor === 'Model' && next.evidence?.email === ev.text) {
-      showReading(null,ev.text);
       work({actor:'Pickup agent',text:'Read the shopper’s own words to decide what to check.'},false);
     } else if (ev.room === 'carrier' && ev.evidence) {
       work({...ev,actor:ev.actor === 'Agent' ? 'Request to carrier' : 'Carrier evidence'},animate);
@@ -633,7 +654,6 @@ function stop() {
 function renderHistory() {
   clearPending();
   for (const room of ['shopper','carrier']) by(room+'-feed').replaceChildren();
-  showReading(null,'');
   work(null,false);
   const history = events();
   history.slice(0,position+1).forEach((ev,i)=>display(ev,false,history[i+1]));
@@ -733,6 +753,13 @@ function openCase() {
   const route = location.hash.substring(1);
   const live = ['', 'recovery', 'live', 'carrier-alert', 'dispute', 'before-visit'].includes(route);
   const before = route.startsWith('before-visit');
+  by('risk-picker').hidden = !before;
+  const picker = by('risk');
+  picker.querySelector('[data-library]')?.remove();
+  if (before && stories[route] && ![...picker.options].some(option=>option.value === route)) {
+    const extra = new Option(stories[route].title,route); extra.dataset.library = ''; picker.add(extra);
+  }
+  if (before) picker.value = route;
   by('mode-before').setAttribute('aria-current',before ? 'page' : 'false');
   by('mode-after').setAttribute('aria-current',before ? 'false' : 'page');
   by('story-desk').hidden = live;
@@ -764,6 +791,7 @@ function suspendDialog() {
   resumeOnClose = timer !== null;
   pause();
 }
+by('risk').onchange = event => {location.hash = event.target.value;};
 by('back').onclick = stepBack;
 by('retry').onclick = () => {
   stop();
@@ -835,7 +863,7 @@ by('about').onclick = () => {
     node('p','','A booking confirmation settles the schedule. A carrier collection scan establishes that the driver took the parcel.'));
   by('inspection').showModal();
 };
-for (const dialog of document.querySelectorAll('dialog')) {
+for (const dialog of document.querySelectorAll('#library, #inspection')) {
   dialog.querySelector('.close').onclick = () => dialog.close();
   dialog.addEventListener('close',() => {
     if (resumeOnClose && !document.hidden && phase) schedule(phase,remaining);
@@ -845,5 +873,113 @@ for (const dialog of document.querySelectorAll('dialog')) {
 document.addEventListener('visibilitychange',() => {if (document.hidden) {resumeOnClose = false; pause();}});
 window.addEventListener('hashchange',openCase);
 openCase();
+</script>
+<script>(() => {
+  const el = id => document.getElementById(id);
+  const dialog = el('guide'), card = el('guide-card'), spot = el('guide-spot');
+  const opener = el('guide-open'), next = el('guide-next'), back = el('guide-back');
+  const seenKey = 'pickup-demo.guide.v1';
+  let steps, index, origin, previousFocus, frame, observed;
+  const resize = new ResizeObserver(updatePosition);
+
+  function tourSteps() {
+    const live = !el('live-desk').hidden;
+    const before = el('mode-before').getAttribute('aria-current') === 'page';
+    const closed = el('live-form').hidden, offline = !el('live-failure').hidden;
+    const composer = closed ? '#conversation-title' : offline ? '#live-failure' : '#live-form';
+    let shopperTip = 'Your messages appear on the right. The agent replies on the left. Write in your own words or use a suggested reply.';
+    if (closed) shopperTip = 'Read the exchange here. Restart the case to try a different shopper reply.';
+    if (offline) shopperTip = 'Open the recorded story to follow the exchange, or open the online demo to write your own reply.';
+    return [
+      ['.case-switch','A missed home pickup',
+       'A shopper waited at home and still has the parcel. Help them arrange a new pickup, or choose Before the visit to catch a problem before the driver leaves.'],
+      [live ? composer : '.playback',live ? 'You’re the shopper' : 'Follow the shopper',
+       live ? shopperTip
+            : 'Press Play to follow the exchange. When the story pauses, choose what happens next.'],
+      [live ? '.dispatch' : '#carrier-lane','What the carrier knows',
+       before ? 'The agent checks the booked visit before the driver leaves. This channel shows what the simulated carrier reports back.'
+              : 'Look here for the missed visit, the available times and the booking reference when the carrier accepts a new pickup.'],
+      [live ? '#live-desk .decision-strip' : '#desk-lane','Why the agent acts',
+       before ? 'See what triggered the check and what can safely change. An address update needs the shopper’s approval and a receipt from the carrier.'
+              : 'AI can recognise a missed pickup even if the shopper only says the box is still by the door. The agent checks the carrier record before offering a time.'],
+      ['#browse','Try another story',
+       'Other cases includes conflicting accounts, a silent carrier and delays. You can reopen this guide at any time.']
+    ];
+  }
+  function layout() {
+    frame = 0;
+    if (!dialog.open) return;
+    const gap = 12, inset = 9, w = dialog.clientWidth, h = dialog.clientHeight;
+    const c = card.getBoundingClientRect();
+    let anchor = observed, r = anchor.getBoundingClientRect();
+    const fitsBeside = b => b.right + gap + c.width + inset + 4 <= w || b.left >= c.width + gap + inset + 4;
+    if (!fitsBeside(r) && r.height + c.height + 2*inset + gap + 8 > h) {
+      anchor = observed.querySelector('h3, textarea, button') || observed;
+      r = anchor.getBoundingClientRect();
+    }
+    if (!fitsBeside(r) && r.bottom + gap + c.height + inset + 4 > h && r.top < c.height + gap + inset + 4) {
+      const down = r.bottom + 4 + gap + c.height + inset - h;
+      const up = c.height + gap + inset + 4 - r.top;
+      const room = document.documentElement.scrollHeight - h - window.scrollY;
+      if (room >= down || window.scrollY < up) window.scrollBy({top:Math.min(down,Math.max(0,room)),behavior:'instant'});
+      else window.scrollBy({top:-up,behavior:'instant'});
+      r = anchor.getBoundingClientRect();
+    }
+    const left = Math.max(2,r.left - 4), top = Math.max(2,r.top - 4);
+    const right = Math.min(w-2,r.right+4), bottom = Math.min(h-2,r.bottom+4);
+    Object.assign(spot.style,{left:left+'px',top:top+'px',width:Math.max(0,right-left)+'px',height:Math.max(0,bottom-top)+'px'});
+    const clamp = (n,min,max) => Math.max(min,Math.min(max,n));
+    let x = clamp(left,inset,w-c.width-inset);
+    let y = bottom+gap;
+    if (y+c.height > h-inset) {
+      if (top-c.height-gap >= inset) y = top-c.height-gap;
+      else if (right+gap+c.width <= w-inset || left-gap-c.width >= inset) {
+        x = right+gap+c.width <= w-inset ? right+gap : left-c.width-gap;
+        y = clamp(top,inset,h-c.height-inset);
+      } else y = top > h-bottom ? inset : h-c.height-inset;
+    }
+    Object.assign(card.style,{left:x+'px',top:clamp(y,inset,h-c.height-inset)+'px'});
+  }
+  function updatePosition() {
+    if (!frame && dialog.open) frame = requestAnimationFrame(layout);
+  }
+  function show() {
+    const [selector,title,copy] = steps[index];
+    resize.disconnect();
+    observed = document.querySelector(selector);
+    el('guide-count').textContent = (index+1)+' / '+steps.length;
+    el('guide-title').textContent = title; el('guide-copy').textContent = copy;
+    back.hidden = index === 0; next.textContent = index === steps.length-1 ? 'Explore demo' : 'Next';
+    const rect = observed.getBoundingClientRect();
+    if (rect.top < 8 || rect.bottom > innerHeight-8)
+      observed.scrollIntoView({block:'center',behavior:'instant'});
+    layout(); resize.observe(card); resize.observe(observed);
+    next.focus({preventScroll:true});
+  }
+  function open() {
+    if (dialog.open) return;
+    origin = window.scrollY; previousFocus = document.activeElement;
+    if (!el('story-desk').hidden) suspendDialog();
+    steps = tourSteps(); index = 0; dialog.showModal(); show();
+  }
+  next.onclick = () => { if (index === steps.length-1) dialog.close(); else {index++;show();} };
+  back.onclick = () => { if (index>0) {index--;show();} };
+  el('guide-skip').onclick = () => dialog.close();
+  opener.onclick = open;
+  dialog.addEventListener('close',() => {
+    resize.disconnect(); cancelAnimationFrame(frame); frame = 0;
+    try {localStorage.setItem(seenKey,'1');} catch {}
+    if (!el('story-desk').hidden && resumeOnClose && phase && !document.hidden) schedule(phase,remaining);
+    resumeOnClose = false;
+    (previousFocus && previousFocus !== document.body ? previousFocus : opener).focus({preventScroll:true});
+    window.scrollTo({top:origin,behavior:'instant'});
+  });
+  window.addEventListener('resize',updatePosition);
+  window.addEventListener('scroll',updatePosition,{passive:true});
+  window.addEventListener('hashchange',()=>{if (dialog.open) dialog.close();});
+  let seen = false;
+  try { seen = localStorage.getItem(seenKey) === '1'; } catch {}
+  if (!seen) open();
+})();
 </script>
 </body></html>

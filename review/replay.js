@@ -70,19 +70,11 @@ function scrollRoom(room) {
 function clearPending() {
   rooms.forEach(room => {const p = by(room+'-pending'); p.replaceChildren(); p.hidden = true;});
 }
-function showReading(ev, email) {
-  by('ai-reading').hidden = !email;
-  by('reading-source').textContent = email ? '“'+email+'”' : '';
-  by('reading-result').textContent = ev ? ev.reading : 'Waiting to interpret this email.';
-  by('comparison').hidden = !ev?.comparison;
-  by('rules-result').textContent = ev?.comparison || '';
-  by('compare-replies').onclick = ev?.comparison ? () => inspect(ev) : null;
-}
 function work(ev,animate) {
   inspectEvent = ev;
-  by('work-label').textContent = ev ? (titles[ev.actor] || ev.actor) : 'Pickup agent';
-  by('work-text').textContent = ev ? ev.text : 'Ready to check the case.';
-  by('inspect').hidden = !ev || (ev.actor === 'Model' && !!ev.comparison) || (!ev.evidence && !ev.detail && !ev.without);
+  by('work-label').textContent = ev?.actor === 'Model' ? 'Agent decision · Recorded AI reading' : 'Agent decision';
+  by('work-text').textContent = ev?.actor === 'Model' ? ev.reading || ev.text : ev?.text || 'Play to follow the agent’s checks.';
+  by('inspect').hidden = !ev || (!ev.evidence && !ev.detail && !ev.without);
   if (animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     by('work-text').animate([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:440});
   }
@@ -91,7 +83,6 @@ function display(ev,animate,next) {
   if (ev.room === 'desk') {
     work(ev,animate);
     if (ev.actor === 'Model') {
-      showReading(ev,ev.evidence.email);
       const entry = by('shopper-feed').lastElementChild;
       if (entry && !entry.querySelector('button')) {
         const btn = node('button','source-note','See AI reading ↗');
@@ -103,7 +94,6 @@ function display(ev,animate,next) {
   else {
     threadEntry(ev,animate);
     if (next?.actor === 'Model' && next.evidence?.email === ev.text) {
-      showReading(null,ev.text);
       work({actor:'Pickup agent',text:'Read the shopper’s own words to decide what to check.'},false);
     } else if (ev.room === 'carrier' && ev.evidence) {
       work({...ev,actor:ev.actor === 'Agent' ? 'Request to carrier' : 'Carrier evidence'},animate);
@@ -124,7 +114,6 @@ function stop() {
 function renderHistory() {
   clearPending();
   for (const room of ['shopper','carrier']) by(room+'-feed').replaceChildren();
-  showReading(null,'');
   work(null,false);
   const history = events();
   history.slice(0,position+1).forEach((ev,i)=>display(ev,false,history[i+1]));
@@ -224,6 +213,13 @@ function openCase() {
   const route = location.hash.substring(1);
   const live = ['', 'recovery', 'live', 'carrier-alert', 'dispute', 'before-visit'].includes(route);
   const before = route.startsWith('before-visit');
+  by('risk-picker').hidden = !before;
+  const picker = by('risk');
+  picker.querySelector('[data-library]')?.remove();
+  if (before && stories[route] && ![...picker.options].some(option=>option.value === route)) {
+    const extra = new Option(stories[route].title,route); extra.dataset.library = ''; picker.add(extra);
+  }
+  if (before) picker.value = route;
   by('mode-before').setAttribute('aria-current',before ? 'page' : 'false');
   by('mode-after').setAttribute('aria-current',before ? 'false' : 'page');
   by('story-desk').hidden = live;
@@ -255,6 +251,7 @@ function suspendDialog() {
   resumeOnClose = timer !== null;
   pause();
 }
+by('risk').onchange = event => {location.hash = event.target.value;};
 by('back').onclick = stepBack;
 by('retry').onclick = () => {
   stop();
@@ -326,7 +323,7 @@ by('about').onclick = () => {
     node('p','','A booking confirmation settles the schedule. A carrier collection scan establishes that the driver took the parcel.'));
   by('inspection').showModal();
 };
-for (const dialog of document.querySelectorAll('dialog')) {
+for (const dialog of document.querySelectorAll('#library, #inspection')) {
   dialog.querySelector('.close').onclick = () => dialog.close();
   dialog.addEventListener('close',() => {
     if (resumeOnClose && !document.hidden && phase) schedule(phase,remaining);
