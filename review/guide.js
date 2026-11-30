@@ -91,4 +91,12 @@
   window.addEventListener('resize',reframe);
   window.addEventListener('scroll',drawSpot,{passive:true});
   window.addEventListener('hashchange',()=>{if (dialog.open) dialog.close();});
+  const seenKey = 'pickup-recovery.guide-seen';
+  try {
+    if (localStorage.getItem(seenKey)) return;
+    localStorage.setItem(seenKey, '1');
+  } catch {
+    return;
+  }
+  open();
 })();
